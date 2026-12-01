@@ -1,6 +1,7 @@
 # Cyclone Atlas · SIH26070
 
-Double-click **Start Dashboard.cmd** on Windows. From a terminal, use `python -m streamlit run app.py`. For a fresh Python 3.11 environment install the packages with `python -m pip install -r requirements.txt` first. The dashboard reads local files and requires no map service, API key, or internet connection once installed.
+- **Vercel deployment**: `app.py` exposes the Flask WSGI `app` entrypoint using `requirements.txt` and `vercel.json`.
+- **Local Streamlit dashboard**: Double-click **Start Dashboard.cmd** on Windows, or run `python -m streamlit run streamlit_app.py`. For a fresh Python 3.11 environment install the full local packages with `python -m pip install -r requirements-local.txt` first. The dashboard reads local files and requires no map service, API key, or internet connection once installed.
 
 ## Presentation
 

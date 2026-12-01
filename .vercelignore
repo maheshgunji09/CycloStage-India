@@ -1,0 +1,10 @@
+incyde_index.txt
+__pycache__/
+*.pyc
+.streamlit/
+.devcontainer/
+Start Dashboard.cmd
+streamlit_app.py
+prepare_images.py
+incyde_probe.py
+requirements-local.txt

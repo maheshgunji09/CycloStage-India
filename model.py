@@ -10,9 +10,6 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageOps
-from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
-from sklearn.preprocessing import StandardScaler
 
 
 ROOT = Path(__file__).resolve().parent
@@ -106,6 +103,10 @@ def _reserved_storms():
 
 
 def train_images(manifests):
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
+    from sklearn.preprocessing import StandardScaler
+
     x, labels, groups, seen = [], [], [], set()
     reserved = _reserved_storms()
     for manifest in map(Path, manifests):
@@ -151,6 +152,9 @@ def train_images(manifests):
 
 def train_change(path):
     """Fit six-hour wind change using only information known at observation time."""
+    from sklearn.linear_model import Ridge
+    from sklearn.preprocessing import StandardScaler
+
     observations = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     indexed = {(r["storm"], datetime.fromisoformat(r["time"].replace("Z", "+00:00"))): r
                for r in observations}

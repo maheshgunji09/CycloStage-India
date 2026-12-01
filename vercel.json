@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.py": {
+      "excludeFiles": "{incyde_index.txt,__pycache__/**,.streamlit/**,.devcontainer/**,prepare_images.py,incyde_probe.py,streamlit_app.py,requirements-local.txt,Start Dashboard.cmd}"
+    }
+  }
+}
