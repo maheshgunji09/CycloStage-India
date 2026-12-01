@@ -1,0 +1,26 @@
+[
+  {
+    "id": "91W",
+    "date": "2026-12-01",
+    "region": "Northwest of Aceh",
+    "status": "Tropical disturbance",
+    "source": "https://www.bmkg.go.id/cuaca/potensi-hujan-sepekan/prakiraan-cuaca-indonesia-sepekan-periode-1-7-desember-2026-waspada-curah-hujan-kian-tinggi-meski-tengah-el-nino",
+    "display_anchor": [
+      92.6,
+      6.2
+    ],
+    "position_quality": "Approximate regional label only"
+  },
+  {
+    "id": "90S",
+    "date": "2026-12-01",
+    "region": "West of Bengkulu",
+    "status": "Tropical disturbance",
+    "source": "https://www.bmkg.go.id/cuaca/potensi-hujan-sepekan/prakiraan-cuaca-indonesia-sepekan-periode-1-7-desember-2026-waspada-curah-hujan-kian-tinggi-meski-tengah-el-nino",
+    "display_anchor": [
+      96.7,
+      -4.5
+    ],
+    "position_quality": "Approximate regional label only"
+  }
+]

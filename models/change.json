@@ -1,0 +1,1 @@
+{"mean": [61.111111111111114], "scale": [24.097922660329246], "coef": [-1.405736885742196], "intercept": -0.27777777777777796, "metrics": {"test_storms": ["Fani"], "train_storms": ["Tauktae"], "train_count": 36, "test_count": 61, "mae_kt": 6.533026881372529, "persistence_mae_kt": 5.819672131147541}}

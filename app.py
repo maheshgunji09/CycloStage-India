@@ -1,4 +1,5 @@
 """Offline historical cyclone dashboard for SIH26070."""
+import base64
 import hashlib
 import io
 import json
@@ -9,7 +10,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 from PIL import Image, ImageOps
 
@@ -20,7 +20,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 STAGES = dict(D="Depression", DD="Deep depression", CS="Cyclonic storm",
               SCS="Severe cyclonic storm", VSCS="Very severe cyclonic storm",
               ESCS="Extremely severe cyclonic storm", SuCS="Super cyclonic storm")
-st.set_page_config(page_title="Cyclone Atlas | SIH26070", page_icon="🌀", layout="wide")
+st.set_page_config(page_title="Cyclone Atlas | SIH26070", page_icon="🌀", layout="wide", initial_sidebar_state="collapsed")
 
 
 @st.cache_data
@@ -41,86 +41,43 @@ def stage(code):
     return STAGES.get(code, code or "Unrecorded")
 
 
-@st.cache_data
-def base_map():
-    x, y = [], []
-    for ring in records("coastlines.json"):
-        for lon, lat in ring:
-            x.append(lon)
-            y.append(lat)
-        x.append(None)
-        y.append(None)
-    fig = go.Figure(go.Scatter(x=x, y=y, mode="lines", fill="toself", fillcolor="#304a50",
-                               line=dict(color="#819d9b", width=1), hoverinfo="skip"))
-    for lon, lat, label in [(78,23,"I N D I A"),(65.5,15,"Arabian Sea"),(89,15,"Bay of Bengal"),
-                            (80.8,6.3,"Sri Lanka"),(75,3,"Indian Ocean")]:
-        fig.add_annotation(x=lon,y=lat,text=label,showarrow=False,font=dict(size=14,color="#b9cccd"))
-    axis = dict(showgrid=True, gridcolor="#243943", zeroline=False, color="#a1b9bf", dtick=5)
-    fig.update_layout(height=465, margin=dict(l=35,r=8,t=10,b=28), plot_bgcolor="#152c39",
-                      paper_bgcolor="#152c39", showlegend=False, dragmode="pan",
-                      xaxis=dict(**axis, range=[58,101],ticksuffix="°E"),
-                      yaxis=dict(**axis, range=[2,35],ticksuffix="°N",scaleanchor="x",scaleratio=1.05))
-    return fig
+def jpeg_uri(raw):
+    return "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
 
 
-def map_view(rows, index, key):
-    fig = base_map()
-    row = rows[index]
-    fig.add_scatter(x=[r["lon"] for r in rows], y=[r["lat"] for r in rows], mode="lines+markers",
-                    line=dict(color="#66ccb5",width=2), marker=dict(size=7),
-                    text=[f'{local_time(r["time"])}<br>{stage(r["stage"])}' for r in rows],
-                    hovertemplate="%{text}<extra></extra>")
-    fig.add_scatter(x=[row["lon"]], y=[row["lat"]], mode="markers",
-                    marker=dict(color="#ffbc62",size=17,line=dict(width=3,color="#fff1d2")),
-                    hovertemplate="Selected observation<extra></extra>")
-    fig.update_layout(uirevision=key)
-    def select_point():
-        points = st.session_state[key].selection.points
-        if points and points[-1]["curve_number"] == 1:
-            st.session_state[key + "time"] = points[-1]["point_index"]
-    st.plotly_chart(fig, theme=None, key=key, selection_mode="points", on_select=select_point,
-                    config={"displaylogo": False, "scrollZoom": True})
-
-
-def archive(tracks, samples):
-    st.title("Cyclone track explorer")
-    groups = defaultdict(list)
+@st.cache_data(show_spinner=False)
+def explorer_html(tracks, samples, training, regions, template, version):
+    frames = {}
+    for row in samples + [dict(r,image="training/incyde/"+r["image"]) for r in training]:
+        path = ROOT / row["image"]
+        with Image.open(path) as img:
+            thumb = img.convert("RGB")
+            thumb.thumbnail((220,220))
+            buffer = io.BytesIO()
+            thumb.save(buffer,format="JPEG",quality=80)
+        estimate = model.predict_images([path])[0] if model.model_available() else None
+        frames[row["storm"]+"|"+row["time"]] = dict(src=jpeg_uri(buffer.getvalue()),stage=stage(estimate) if estimate else None)
+    rows = []
     for row in tracks:
-        groups[row["storm"]].append(row)
-    if not groups:
-        st.info("The local track archive is empty.")
-        return
-    storm = st.selectbox("Historical cyclone", groups.keys())
-    rows = sorted(groups[storm], key=lambda r:r["time"])
-    key = "track_" + storm
-    index = st.session_state.get(key + "time", max(range(len(rows)),key=lambda i:rows[i].get("wind") or 0))
-    row = rows[index]
-    left, right = st.columns([2.3,1], gap="medium")
-    with left:
-        map_view(rows, index, key)
-        if len(rows)>1:
-            st.select_slider("Observation timeline", options=range(len(rows)),value=index,
-                             format_func=lambda i:local_time(rows[i]["time"]),key=key+"time")
-        st.caption("IMD historical track · Amber marks the selected observation · Coastline from Natural Earth")
-    with right:
-        with st.container(border=True):
-            st.caption("HISTORICAL OBSERVATION")
-            st.subheader(storm.title())
-            st.write(local_time(row["time"]))
-            st.markdown(f'**{stage(row["stage"])}**')
-            a,b=st.columns(2)
-            a.metric("Sustained wind",f'{row["wind"]} kt' if row.get("wind") is not None else "—")
-            b.metric("Pressure",f'{row["pressure"]} hPa' if row.get("pressure") else "—")
-            st.caption(f'{row["lat"]}°N  ·  {row["lon"]}°E')
-            if row.get("wind") is not None:
-                delta = model.predict_change(row["lat"],row["lon"],row["wind"])
-                if delta is not None:
-                    st.write(f"Experimental six-hour wind change: {delta:+.1f} kt")
-            st.link_button("Observation source",row["source"])
-        for sample in samples:
-            if sample["storm"].casefold()==storm.casefold() and local_time(sample["time"])==local_time(row["time"]):
-                st.image(str(ROOT/sample["image"]),caption="Satellite observation")
-                break
+        change = model.predict_change(row["lat"],row["lon"],row["wind"])
+        rows.append(dict(row,change=round(change,1) if change is not None else None))
+    data = dict(tracks=rows, regions=regions, stages=STAGES, frames=frames,
+                coast=records("coastlines.json"),terrain=jpeg_uri((ROOT/"india-terrain.jpg").read_bytes()))
+    return template.replace("__DATA__",json.dumps(data).replace("<",r"\u003c"))
+
+
+def archive(tracks,samples):
+    template = (ROOT/"explorer.html").read_text(encoding="utf-8-sig")
+    assets = ["models/image.json","models/change.json","india-terrain.jpg","coastlines.json"]
+    version = tuple((ROOT/name).stat().st_mtime_ns if (ROOT/name).exists() else None for name in assets)
+    html = explorer_html(tracks,samples,records("training/incyde/manifest.json"),
+                         records("regional_systems.json"),template,version)
+    st.html("""<style>
+        .stMainBlockContainer {padding:0; max-width:100%}
+        [data-testid="stHeader"] {position:relative; height:2.75rem}
+        [data-testid="stMain"] iframe {height:calc(100dvh - 3rem); min-height:490px}
+    </style>""")
+    st.iframe(html,height=760)
 
 
 @st.cache_resource
@@ -180,6 +137,8 @@ def lab(samples):
             batch.append((file.name,raw,known.get(hashlib.sha256(raw).digest())))
     if all(entry[2] for entry in batch):
         batch.sort(key=lambda entry:(entry[2]["storm"],entry[2]["time"]))
+    if model.model_available():
+        st.caption("Experimental classifier · Six trained stages. Super cyclonic storm has no training examples. The four Amphan report panels use a different image product.")
     if not model.model_available():
         st.info("Archive briefing mode. Image-stage predictions become available after training.")
     if st.button("Analyze images",type="primary",disabled=not batch or "job" in st.session_state):
@@ -218,11 +177,29 @@ def lab(samples):
 
 def evaluation():
     st.title("Classifier evaluation")
+    change=records("models/change.json")
+    if change:
+        m=change["metrics"]
+        st.write(f'Six-hour wind-change model · Mean absolute error {m["mae_kt"]:.1f} kt on {", ".join(m["test_storms"])}. Predicting unchanged wind gives {m["persistence_mae_kt"]:.1f} kt.')
     report=model.read_metrics()
     if not report:
         st.info("Evaluation results will appear after training and testing on separate storms.")
         return
-    st.json(report,expanded=1)
+    a,b,c=st.columns(3)
+    a.metric("Held-out accuracy", f'{report["accuracy"]:.1%}')
+    b.metric("Training frames", report["train_count"])
+    c.metric("Test frames", report["test_count"])
+    st.caption(f'Trained on {", ".join(report["train_storms"])} · Tested on {", ".join(report["test_storms"])}')
+    st.subheader("Per-stage performance")
+    st.dataframe(pd.DataFrame(report["per_class"]).round(3),hide_index=True)
+    st.subheader("Confusion matrix")
+    st.caption("Rows show the recorded stage. Columns show the predicted stage.")
+    st.dataframe(pd.DataFrame(report["confusion"],index=report["stages"],columns=report["stages"]))
+    with st.expander("Neighbouring-stage errors"):
+        if report["adjacent_errors"]:
+            st.dataframe(report["adjacent_errors"],hide_index=True)
+        else:
+            st.write("No adjacent-stage errors in this test split.")
 
 
 st.sidebar.title("Cyclone Atlas")

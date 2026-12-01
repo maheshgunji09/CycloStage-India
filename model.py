@@ -161,7 +161,7 @@ def train_change(path):
             continue
         future = indexed.get((storm, when + timedelta(hours=6)))
         if future and all(r.get(k) is not None for k in ("lat", "lon", "wind")) and future.get("wind") is not None:
-            features.append([r["lat"], r["lon"], r["wind"]])
+            features.append([r["wind"]])
             targets.append(future["wind"] - r["wind"])
             groups.append(storm)
     x, y, g = np.asarray(features), np.asarray(targets), np.asarray(groups)
@@ -180,7 +180,7 @@ def predict_change(lat, lon, wind):
     model = _artifact("change.json")
     if model is None or any(v is None for v in (lat, lon, wind)):
         return None
-    return float(_score(model, [lat, lon, wind]))
+    return float(_score(model, [wind]))
 
 
 if __name__ == "__main__":
@@ -191,3 +191,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     result = train_images(args.manifests) if args.command == "train-images" else train_change(args.tracks)
     print(json.dumps(result, indent=2))
+
