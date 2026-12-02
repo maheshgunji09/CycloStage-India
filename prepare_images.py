@@ -1,12 +1,14 @@
 """Fetch timestamp-matched INCYDE frames using byte ranges from the published ZIP."""
 import io
 import json
+import os
 import struct
 import zipfile
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import requests
 from PIL import Image
@@ -16,13 +18,23 @@ ROOT = Path(__file__).resolve().parent
 SOURCE = "https://doi.org/10.5281/zenodo.8015544"
 
 
+def replace_bytes(path, payload):
+    """Publish complete files atomically, including when ingestion is retried."""
+    with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(payload)
+    try:
+        os.replace(tmp.name, path)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+
+
 def main():
     archive = zipfile.ZipFile(Remote())
     folder = ROOT / "training" / "incyde"
     folder.mkdir(parents=True, exist_ok=True)
     jobs = []
     for row in json.loads((ROOT / "tracks.json").read_text()):
-        if row["storm"] not in {"Fani", "Tauktae"}:
+        if row["storm"] not in {"Fani", "Tauktae", "Yaas", "Nivar"} or row.get("quality_note"):
             continue
         stamp = datetime.fromisoformat(row["time"].replace("Z","+00:00"))
         name = stamp.strftime("%d%b%Y_%H%M_1.jpg").upper().replace(".JPG",".jpg")
@@ -33,7 +45,7 @@ def main():
     def fetch(job):
         row, info = job
         dest = folder / Path(info.filename).name
-        if not dest.exists():
+        if not dest.exists() or zlib.crc32(dest.read_bytes()) != info.CRC:
             start = info.header_offset
             end = start + info.compress_size + len(info.filename.encode()) + 4096
             response = requests.get(url, headers={"Range":f"bytes={start}-{end}"}, timeout=60, stream=True)
@@ -49,12 +61,12 @@ def main():
             if zlib.crc32(payload) != info.CRC:
                 raise ValueError("ZIP integrity check failed")
             Image.open(io.BytesIO(payload)).verify()
-            dest.write_bytes(payload)
+            replace_bytes(dest, payload)
         return dict(row, image=dest.name, image_source=SOURCE)
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         rows = list(pool.map(fetch,jobs))
-    (folder/"manifest.json").write_text(json.dumps(rows,indent=2))
+    replace_bytes(folder/"manifest.json", json.dumps(rows,indent=2).encode("utf-8"))
     print(f"Prepared {len(rows)} observations.")
 
 

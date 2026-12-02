@@ -1,31 +1,78 @@
 # Cyclone Atlas · SIH26070
 
-- **Vercel deployment**: `app.py` exposes the Flask WSGI `app` entrypoint using `requirements.txt` and `vercel.json`.
-- **Local Streamlit dashboard**: Double-click **Start Dashboard.cmd** on Windows, or run `python -m streamlit run streamlit_app.py`. For a fresh Python 3.11 environment install the full local packages with `python -m pip install -r requirements-local.txt` first. The dashboard reads local files and requires no map service, API key, or internet connection once installed.
+Cyclone Atlas is a historical Indian cyclone dashboard with a Flask web application, an offline presentation export and a retained Streamlit interface. CycloStage-India is its experimental image-stage research engine.
 
-## Presentation
+## Run the upgraded dashboard
 
-1. In **Track explorer**, select Fani, Amphan, or Tauktae. Move the timeline or select a track observation to view its IMD record. Matched frames display beside the map.
-2. Open **Image briefing**, leave the four Amphan observations selected, and choose **Analyze images**. Alternatively upload up to four satellite images. Exact copies of presentation files recover the corresponding archive metadata. For other files the classifier supplies only a stage estimate.
-3. Open **Model evaluation** for storm-disjoint metrics, confusion counts and neighbouring-stage errors.
+From the project directory using Python 3.11:
 
-## Data and interpretation
+    python -m pip install -r requirements.txt
+    python app.py
 
-The archive contains 148 IMD observations. Source report links accompany each row in tracks.json. The four IMD Amphan presentation frames and their records are in Sample Images and samples.json. Treat these as historical reconstructions.
+Open **http://127.0.0.1:5000**. Start in Overview, select a storm in Track explorer, then open Multi-image analysis and click Analyze images for the four Amphan observations. Presentation mode downloads a self-contained HTML map and four archived model briefings. Open that file directly before disconnecting from the internet. Voice playback uses an installed English or Hindi browser voice. A transcript is available if a matching voice is missing.
 
-The 64 storm-centred training/evaluation frames are from Arindam Ghosh and Inderpreet Singh, [INCYDE](https://doi.org/10.5281/zenodo.8015544), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Filenames were matched to exact IMD observation times for the selected storm periods. training/incyde/manifest.json records both sources. Coastlines are a clipped extract of Natural Earth's public-domain 1:110m land polygons.
+The existing Windows launcher **Start Dashboard.cmd** opens the earlier Streamlit interface. Its dependencies and command are:
 
-## Reproduce the baselines
+    python -m pip install -r requirements-local.txt
+    python -m streamlit run streamlit_app.py
 
-    python model.py train-images training/incyde/manifest.json
-    python model.py train-change tracks.json
+## Workspaces
 
-To fetch the included INCYDE subset again, run `python prepare_images.py` with internet access. The image model uses grayscale spatial brightness and texture features with balanced logistic regression. It estimates IMD intensity categories. Separate structural labels have not been collected.
+| Module | Operation |
+| --- | --- |
+| Overview | Inspect archive coverage beside the interactive India map. |
+| Track explorer | Select a storm, inspect observed position, pressure and wind, pan or zoom, and play its stage-coloured track. |
+| Multi-image analysis | Select an image model and compare up to four frames. Inspect recorded labels, estimates and probabilities, or download a JSON report. Exact archive-file matches recover their provenance; unrelated uploads receive image-only estimates. |
+| Weather broadcaster | Select a storm, observation time and language. Read or listen to the briefing generated from the historical record. |
+| Cyclone time machine | Jump to an observation and replay subsequent observations at an adjustable speed. Satellite frames appear only at matched times. |
+| Cyclone comparison | Compare recorded wind and pressure by elapsed hours since each storm's first observation. |
+| Transition analysis | Inspect intervals when the recorded stage changed. The wind slider is an educational classification exercise. |
+| AI research laboratory | Compare storm-disjoint experiments, inspect per-stage metrics, confusion and ResNet-specific Grad-CAM overlays. |
+| Dataset explorer | Filter IMD records by storm, stage and image availability and export CSV. |
+| Presentation mode | Enter full screen or download the offline demonstration. New image uploads require a running Flask server. |
 
-The split trains on 20 Tauktae images and evaluates on 44 Fani images. Accuracy is 36.4%. Five ESCS frames were called VSCS and four VSCS frames were called ESCS. The training set has six stages. Amphan is reserved in full, including its super cyclonic storm frame. All four enhanced-colour Amphan report panels receive incorrect estimates from this infrared baseline. This implementation demonstrates the workflow; the sample sizes and product mismatch limit its skill.
+## Dataset and model boundaries
 
-The wind-change ridge regression predicts the six-hour difference from current wind using exact-time pairs. Its Fani mean absolute error is 6.53 kt versus 5.82 kt for unchanged wind. The displayed estimates are experimental.
+207 IMD track records cover Fani, Amphan, Tauktae, Yaas and Nivar. The collection contains 112 timestamp-matched INSAT infrared frames plus four Amphan presentation panels. Nivar's 26 November 2020 06:00 UTC source entry reports CS with a 30 kt wind. Its source annotation is retained and this row is excluded from image training.
 
-## Regional map references
+The record source URLs accompany each observation in tracks.json. Infrared frames are from Arindam Ghosh and Inderpreet Singh's [INCYDE](https://doi.org/10.5281/zenodo.8015544) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The four Amphan panels come from the IMD report listed in samples.json. Map terrain is NASA Blue Marble distributed with Matplotlib Basemap v1.3.9, with Natural Earth public-domain coastlines. BMKG's Invest 91W and 90S are regional reference markers with approximate positions and are excluded from training.
 
-The 1 December 2026 regional view includes Invest 91W northwest of Aceh and Invest 90S west of Bengkulu from BMKG's 1–7 December outlook. regional_systems.json stores the cited regions and approximate display anchors. These records are excluded from training. Select an IMD storm to play its observed track or inspect matched images. The offline terrain is a cropped NASA Blue Marble Next Generation composite distributed with Matplotlib Basemap v1.3.9. Cloud evolution and live weather layers are unavailable.
+The research experiment fits on Fani and Nivar (71 frames), validates on Tauktae (20) and tests on Yaas (21). Amphan is reserved for demonstration. SuCS has zero training examples. The archive contains intensity labels; separate structural annotations and probability calibration are unavailable. The terrain is a historical reference basemap. Current warnings and forecast weather layers are outside this dataset.
+
+| Model on Yaas | Correct / 21 | Macro F1 | Mean absolute stage error |
+| --- | ---: | ---: | ---: |
+| Balanced logistic regression | 3 | 0.109 | 1.95 |
+| Ordinal image classifier | 3 | 0.103 | 1.52 |
+| Transition-aware ordinal classifier | 3 | 0.103 | 1.52 |
+| Frozen ResNet-18 plus balanced linear head | 4 | 0.176 | 1.43 |
+
+The original deployed logistic baseline still serves the default image analysis. Its separate Fani evaluation was 16/44. The six-hour wind-change baseline has 6.53 kt mean absolute error on Fani versus 5.82 kt for unchanged wind. None of these results establishes forecasting skill. [Research methods and reproduction](RESEARCH.md)
+
+## Source layout
+
+- app.py handles Flask routing, image recognition by hash, batch inference, lazy thumbnails, caching and the offline export. The original /explorer, /api/analyze and /api/health routes remain available.
+- templates/ and public/static/ implement responsive workspaces, charts, audio controls and downloadable reports. explorer.html renders the shared interactive map.
+- model.py serves legacy models and probabilities. research.py, resnet_experiment.py and models/ contain the fitted research pipeline, evaluation and Grad-CAM assets. Torch and scikit-learn are training-time dependencies.
+- tracks.json, prepare_images.py, incyde_probe.py and training/incyde/ provide sourced track data, verified downloads and image joins. python prepare_images.py refreshes the included subset from the published archive.
+- tests/ and test_research.py cover model behavior, dataset integrity, Flask endpoints, browser interactions and the offline demonstration.
+
+## Verification
+
+    python -m unittest discover -s tests -p "test_*.py"
+    python -m unittest test_research
+
+Seven dashboard/data tests and four research tests passed. Browser checks used local Chrome at 1440×900 and 390×844. The offline map also passed at 1366×768 and 375×667. The four-image baseline returned results in approximately 60 ms on the local test machine in a warm browser run. The downloaded deck showed its fourth frame with network emulation set to offline. Hosting cold starts, slower devices and installed speech voices can change presentation behavior.
+
+To repeat browser checks, install websockets 15 or newer in the testing environment and run:
+
+    python tests/map_browser.py "C:/Program Files/Google/Chrome/Application/chrome.exe"
+    python tests/dashboard_browser.py "C:/Program Files/Google/Chrome/Application/chrome.exe"
+
+## Deploy to the existing Vercel project
+
+1. From the repository root, commit the source, templates, public/static files, models, Grad-CAM images and matched dataset assets to a feature branch. Push the branch to the existing GitHub remote.
+2. Use the Vercel Git integration's preview deployment with the repo root as project root. Keep the existing Flask WSGI app.py entry point, vercel.json and lightweight requirements.txt. The checked-in artifacts serve predictions without model training or an external archive download.
+3. Check /api/health, open the map, analyze four samples with each classifier and download the offline presentation on the preview URL.
+4. Merge the reviewed branch into the production branch configured for cycloneproject-black.vercel.app, or promote the verified preview in Vercel.
+
+The production deployment has not been updated by these local changes.

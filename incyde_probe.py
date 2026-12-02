@@ -9,7 +9,7 @@ class Remote(io.RawIOBase):
     def read(self,n=-1):
         end=self.length if n<0 else min(self.pos+n,self.length)
         if end<=self.pos: return b''
-        r=self.s.get(url,headers={'Range':f'bytes={self.pos}-{end-1}'},timeout=30,stream=True)
+        r=self.s.get(url,headers={'Range':f'bytes={self.pos}-{end-1}'},timeout=90,stream=True)
         r.raise_for_status()
         if r.status_code!=206 or int(r.headers['Content-Range'].split()[1].split('-')[0])!=self.pos: raise ValueError(str(r.headers))
         self.pos=end

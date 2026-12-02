@@ -76,6 +76,21 @@ def predict_images(paths):
     return [model["classes"][i] for i in indices]
 
 
+def predict_probabilities(paths):
+    """Softmax probabilities from the deployed logistic regression coefficients."""
+    artifact = _artifact("image.json")
+    if not paths:
+        return []
+    if artifact is None:
+        raise RuntimeError("Image model unavailable.")
+    scores = _score(artifact, [_features(path) for path in paths])
+    if scores.shape[1] == 1:
+        scores = np.column_stack((np.zeros(len(scores)), scores[:, 0]))
+    weights = np.exp(scores - scores.max(axis=1, keepdims=True))
+    return [dict(zip(artifact["classes"], row.tolist(), strict=True))
+            for row in weights / weights.sum(axis=1, keepdims=True)]
+
+
 def _group_split(groups, labels=None):
     # Hold out one entire storm; maximise training coverage based only on
     # availability of classes. Use the storm name to break ties reproducibly.

@@ -8,3 +8,8 @@ streamlit_app.py
 prepare_images.py
 incyde_probe.py
 requirements-local.txt
+tests/
+test_*.py
+resnet_experiment.py
+*.tmp.pdf
+*.tmp.png

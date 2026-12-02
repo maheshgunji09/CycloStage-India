@@ -1,58 +1,248 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Cyclone Atlas</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyclone Atlas · Track explorer</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#f7fafb;background:#142231;font:15px/1.35 "Segoe UI",sans-serif}main{position:relative;height:100vh;min-height:490px;overflow:hidden}canvas{width:100%;height:100%;touch-action:none;cursor:grab}
-.panel,button,select{background:#162333ed;color:inherit;border:1px solid #ffffff38;border-radius:14px;box-shadow:0 3px 14px #0004}button,select,input{font:inherit}button,select{cursor:pointer;padding:8px 12px}button:hover,select:hover{background:#374960}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #bdaaff}
-header,.layers,.tools,.timeline,footer{position:absolute}header{left:14px;top:12px;padding:9px 15px;font-size:20px;font-weight:750}.logo{color:#ad9aff;margin-right:8px}.layers{top:69px;left:14px;width:220px;padding:14px}.layers label{display:block;color:#c6d2df;font-size:13px;margin-bottom:7px}.layers select{width:100%;margin-bottom:8px}#summary{margin:6px 0}a{color:#beb0ff}.tools{right:14px;top:14px;display:grid;gap:7px}.tools button{width:40px;height:40px;padding:0;font-size:22px}.timeline{bottom:40px;left:50%;transform:translateX(-50%);padding:10px;display:flex;gap:10px;align-items:center;white-space:nowrap}.timeline input{width:min(18vw,190px)}footer{bottom:0;width:100%;padding:5px 14px;background:#0a182abf;color:#d8e2eb;font-size:12px}.photo{display:block;max-height:96px;max-width:100%;margin:8px auto}small{display:block;color:#cbd6e0}.detail{margin:5px 0}.timeline[hidden],img[hidden]{display:none}@media(max-width:600px){.layers{width:175px}.timeline{width:95%;flex-wrap:wrap;justify-content:center}.timeline input{width:80px}.photo{max-height:55px}}
+:root{color-scheme:dark;--ink:#eef8fb;--muted:#b3cbd5;--cyan:#68e0eb;--line:#94ced333;--glass:#091a26ed}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#08131e;color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+main{position:relative;height:100vh;height:100dvh;min-height:240px;isolation:isolate;overflow:hidden;background:#122b37}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#map:active{cursor:grabbing}
+button,select,input,a{font:inherit}button,select{color:var(--ink);background:#122835;border:1px solid var(--line);border-radius:8px}
+button{cursor:pointer;transition:background .12s,color .12s}button:hover,select:hover{background:#20404d}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.glass{background:var(--glass);border:1px solid var(--line);box-shadow:0 6px 22px #01080f50;border-radius:12px}
+#drawer{position:absolute;top:12px;left:12px;width:min(248px,calc(100% - 76px));max-height:calc(100% - 116px);overflow:auto;scrollbar-width:thin}
+#drawer-toggle{border:0;border-radius:12px;display:flex;gap:8px;align-items:center;width:100%;padding:10px 14px;background:transparent;text-align:left;font-weight:650}
+#drawer-toggle span:first-child{display:grid;place-items:center;width:26px;height:26px;background:#173745;border-radius:7px;color:var(--cyan)}
+#drawer-toggle .chev{margin-left:auto;color:var(--muted)}
+#controls{padding:0 14px 12px}label,.eyebrow{display:block;color:var(--muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase;font-weight:650}
+select{width:100%;padding:6px;margin:4px 0 8px}#system{font-size:16px}
+#record{border-top:1px solid var(--line);padding-top:10px}#status{display:block;font-size:17px;margin:3px 0}
+#location,#estimates,#frame-hint{font-size:13px;color:var(--muted)}.stats{display:flex;gap:16px;margin:8px 0}.stats strong{display:block;font-size:17px;font-weight:600}.stats small{font-size:12px;color:var(--muted)}
+#frame{max-height:85px;max-width:100%;border-radius:4px;display:block;margin:7px 0 2px}#source{color:var(--cyan);display:inline-block;font-size:13px;margin-top:6px}
+#tools{position:absolute;right:12px;top:12px;display:grid;gap:4px;padding:4px}#tools button{width:36px;height:36px;font-size:21px;border:0;background:transparent}#tools button:hover{background:#21414e}
+#timeline{position:absolute;bottom:41px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:8px 12px;display:flex;align-items:center;gap:10px}
+#timeline button{padding:6px 9px}#play{min-width:48px;color:var(--cyan);font-weight:650}#when{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#seek{width:clamp(76px,13vw,245px);accent-color:var(--cyan)}#speed{width:auto;margin:0;font-size:14px}.smallbtn{font-size:13px}
+footer{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:5px 12px;background:#081521e8;font-size:12px;color:var(--muted)}
+#legend{display:flex;gap:9px;flex-wrap:wrap}.key{display:inline-flex;align-items:center;gap:4px}.key i{width:8px;height:8px;border-radius:50%}
+#credits{white-space:nowrap}#notice{position:absolute;right:12px;top:164px;max-width:200px;padding:6px 10px;border-radius:7px;background:#102837}
+@media(max-width:760px){footer{flex-wrap:wrap;gap:3px}#timeline{bottom:54px;gap:5px}#credits{font-size:11px}#drawer{max-height:calc(100% - 126px)}}
+@media(max-width:520px){#drawer{left:7px;top:7px}#tools{top:7px;right:7px}#timeline{width:calc(100% - 14px);padding:7px;display:grid;grid-template-columns:auto 1fr auto;gap:3px 6px}#seek{grid-column:1/-1;grid-row:2;width:100%;margin:2px 0}#when{text-align:center}#legend{gap:6px}footer{padding:4px 7px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<main><canvas aria-label="Regional map of India and the Indian Ocean"></canvas>
-<header class="panel"><span class="logo">◉</span>Cyclone Atlas</header>
-<section class="panel layers"><label for="system">SYSTEM ARCHIVE</label><select id="system"></select><label for="layer">MAP LAYER</label><select id="layer"><option>Satellite terrain</option><option>Coastlines</option></select><div id="summary"></div><img class="photo" hidden alt="Satellite observation"><small id="estimate"></small><a id="source" target="_blank" rel="noopener">Source record</a></section>
-<nav class="tools" aria-label="Map controls"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="home" aria-label="Reset map view">⌖</button></nav>
-<section class="panel timeline"><button id="play" aria-label="Play or pause timeline">▶</button><output id="date"></output><input type="range" min="0" value="0" aria-label="Observation time"></section>
-<footer>Historical archive · NASA Blue Marble terrain · IMD tracks · BMKG regional references</footer></main>
+</head>
+<body>
+<main id="scene">
+<canvas id="map" tabindex="0" aria-label="Cyclone map. Drag to pan, or use arrow keys. Select a track point to inspect its observation." title="Drag to pan. Select a track point to inspect it. Use the timeline for keyboard navigation."></canvas>
+<section class="glass" id="drawer" aria-label="Map and observation settings">
+<button id="drawer-toggle" aria-expanded="true" aria-controls="controls" title="Show or hide the observation panel"><span aria-hidden="true">◉</span> Track explorer <span class="chev" aria-hidden="true">⌃</span></button>
+<div id="controls">
+<label for="system">System archive</label><select id="system" title="Choose an IMD cyclone track or a regional disturbance reference"></select>
+<label for="layer">Base layer</label><select id="layer" title="Switch between NASA composite terrain and offline coastlines"><option value="terrain">Satellite terrain</option><option value="coast">Coastlines</option></select>
+<div id="record"><span class="eyebrow" id="record-type"></span><strong id="status"></strong><span id="location"></span>
+<div class="stats" id="stats"><div title="Maximum sustained wind in the IMD observation, in knots"><strong id="wind"></strong><small>Wind</small></div><div title="Central pressure reported by IMD, in hectopascals"><strong id="pressure"></strong><small>Pressure</small></div></div>
+<img id="frame" hidden alt="Satellite image matched to the selected observation" decoding="async"><div id="frame-hint"></div><div id="estimates"></div>
+<a id="source" target="_blank" rel="noopener" title="Open the official source for this record">Source record</a>
+</div></div></section>
+<nav class="glass" id="tools" aria-label="Map tools"><button id="plus" aria-label="Zoom in" title="Zoom in">+</button><button id="minus" aria-label="Zoom out" title="Zoom out">−</button><button id="home" aria-label="Reset view" title="Recenter on the selected storm">⌖</button><button id="full" aria-label="Toggle fullscreen" title="Present the map in fullscreen">⛶</button></nav>
+<div id="notice" hidden role="status"></div>
+<section id="timeline" class="glass" aria-label="Observation timeline">
+<button id="play" title="Play the historical observations in sequence">Play</button>
+<output id="when" title="Archive observation time in India Standard Time"></output>
+<input id="seek" type="range" min="0" max="0" value="0" aria-label="Observation time" title="Scrub through the time-stamped observations">
+<select id="speed" aria-label="Playback speed" title="Choose observation playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+</section>
+<footer><div id="legend" aria-label="IMD intensity stage colours"></div><span id="credits">Terrain · NASA Blue Marble　 Coast · Natural Earth</span></footer>
+</main>
 <script>
-const data=__DATA__, el=s=>document.querySelector(s), canvas=el("canvas"), ctx=canvas.getContext("2d"), systems=el("#system"), slider=el("input"), terrain=new Image();
-let lon=82,lat=15,zoom=1,timer,drag,points=[];
-const regional=Object.fromEntries(data.regions.map(r=>[r.id,r]));
-const tracks=Object.groupBy ? Object.groupBy(data.tracks,r=>r.storm) : data.tracks.reduce((o,r)=>((o[r.storm]??=[]).push(r),o),{});
-for(const name of [...Object.keys(regional),...Object.keys(tracks)]) systems.add(new Option(regional[name]?"Invest "+name:name,name));
-const cities=[[78,24,"INDIA"],[81,7,"SRI LANKA"],[89,24,"BANGLADESH"],[96,21,"MYANMAR"],[83,30,"NEPAL"],[67,27,"PAKISTAN"],[102,15,"THAILAND"],[100,0,"SUMATRA"],[72.88,19.08,"Mumbai"],[80.27,13.08,"Chennai"],[88.36,22.57,"Kolkata"],[93,13,"Andaman Sea"],[87,16,"Bay of Bengal"],[67,14,"Arabian Sea"]];
-function scale(){return Math.max(canvas.clientWidth/69,canvas.clientHeight/54)*zoom}
-function xy(x,y){return [(x-lon)*scale()+canvas.clientWidth/2,(lat-y)*scale()+canvas.clientHeight/2]}
+"use strict";
+const data = __DATA__;
+const $ = id => document.getElementById(id);
+const canvas = $("map"), ctx = canvas.getContext("2d"), base = document.createElement("canvas");
+const terrain = new Image();
+const colors = {D:"#75d8ff",DD:"#36dcbd",CS:"#d7e565",SCS:"#ffba57",VSCS:"#ff8559",ESCS:"#f56d9c",SuCS:"#c3a3ff"};
+const tracks = new Map(), regions = new Map(data.regions.map(r => [r.id, r]));
+for (const row of data.tracks) {
+    if (!tracks.has(row.storm)) tracks.set(row.storm, []);
+    tracks.get(row.storm).push(row);
+}
+for (const rows of tracks.values()) rows.sort((a,b) => a.time.localeCompare(b.time));
+const params = new URLSearchParams(location.search);
+const format = new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const places = [[77,24,"INDIA"],[80,7,"SRI LANKA"],[89,24,"BANGLADESH"],[96,21,"MYANMAR"],[82,30,"NEPAL"],[66,27,"PAKISTAN"],[101,15,"THAILAND"],[99,0,"SUMATRA"],[72.9,19.1,"Mumbai"],[80.3,13.1,"Chennai"],[88.4,22.6,"Kolkata"],[91,12,"Andaman Sea"],[85,16,"Bay of Bengal"],[65,15,"Arabian Sea"]];
+let lon=82, lat=16, zoom=1, viewRows=null, region=null, index=0;
+let width=1,height=1,ratio=1,dirtyBase=true,paintQueued=false,points=[],drag=null,timer=null;
+
+function addOptions(label, names, prefix="") {
+    const group=document.createElement("optgroup"); group.label=label;
+    for (const name of names) group.append(new Option(prefix+name,name));
+    $("system").append(group);
+}
+addOptions("IMD historical tracks",tracks.keys());
+addOptions("Regional references",regions.keys(),"Invest ");
+for (const [code,name] of Object.entries(data.stages)) {
+    const item=document.createElement("span"),dot=document.createElement("i");
+    item.className="key"; item.title=name; dot.style.backgroundColor=colors[code];
+    item.append(dot,document.createTextNode(code)); $("legend").append(item);
+}
+const scale=()=>Math.max(width/69,height/54)*zoom;
+const xy=(x,y)=>[(x-lon)*scale()+width/2,(lat-y)*scale()+height/2];
+function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
+function label(context,x,y,text){
+    context.font='600 12px "Segoe UI",sans-serif'; context.lineWidth=3;context.lineJoin="round";
+    context.strokeStyle="#07131cdb";context.strokeText(text,x,y);context.fillStyle="#deeded";context.fillText(text,x,y);
+}
+function redrawBase(){
+    base.width=canvas.width;base.height=canvas.height;
+    const c=base.getContext("2d");c.scale(ratio,ratio);c.fillStyle="#132d3b";c.fillRect(0,0,width,height);
+    if($("layer").value==="terrain" && terrain.naturalWidth){
+        c.drawImage(terrain,...xy(48,42),69*scale(),54*scale());
+        c.fillStyle="#061a2630";c.fillRect(0,0,width,height);
+    } else {
+        for(const ring of data.coast){
+            c.beginPath();ring.forEach(([x,y],i)=>i?c.lineTo(...xy(x,y)):c.moveTo(...xy(x,y)));
+            c.fillStyle="#335057";c.fill();c.lineWidth=1;c.strokeStyle="#6f9499";c.stroke();
+        }
+    }
+    places.forEach(([x,y,s])=>label(c,...xy(x,y),s));
+    dirtyBase=false;
+}
 function draw(){
- const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio||1;
- canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);ctx.fillStyle="#182f40";ctx.fillRect(0,0,w,h);
- if(el("#layer").value==="Satellite terrain" && terrain.naturalWidth)ctx.drawImage(terrain,...xy(48,42),69*scale(),54*scale());
- else for(const ring of data.coast){ctx.beginPath();ring.forEach(([x,y],i)=>ctx[i?"lineTo":"moveTo"](...xy(x,y)));ctx.fillStyle="#405857";ctx.fill()}
- function label(x,y,s){ctx.font="600 13px Segoe UI";ctx.lineWidth=3;ctx.strokeStyle="#15202dcc";ctx.strokeText(s,x,y);ctx.fillStyle="white";ctx.fillText(s,x,y)}
- cities.forEach(([x,y,s])=>label(...xy(x,y),s));
- const name=systems.value,rows=tracks[name];points=[];
- if(rows){ctx.beginPath();rows.forEach((r,i)=>{let p=xy(r.lon,r.lat);points.push(p);ctx[i?"lineTo":"moveTo"](...p)});ctx.lineWidth=3;ctx.strokeStyle="#af7cff";ctx.stroke()}
- else points=data.regions.map(r=>xy(...r.display_anchor));
- points.forEach(([x,y],i)=>{const current=rows?i===+slider.value:data.regions[i].id===name;
- ctx.beginPath();ctx.arc(x,y,current?8:4,0,2*Math.PI);ctx.fillStyle="#9749ff";ctx.fill();if(current){ctx.lineWidth=3;ctx.strokeStyle="white";ctx.stroke()}
- if(!rows)label(x+12,y+4,"Invest "+data.regions[i].id)});
+    paintQueued=false;
+    if(!ctx)return;
+    if(dirtyBase)redrawBase();
+    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(base,0,0);ctx.scale(ratio,ratio);
+    if(viewRows){
+        points=viewRows.map(r=>xy(r.lon,r.lat));ctx.lineCap="round";
+        points.forEach(([x,y],i)=>{
+            if(!i)return;
+            ctx.beginPath();ctx.moveTo(...points[i-1]);ctx.lineTo(x,y);
+            ctx.globalAlpha=i<=index?1:.48;ctx.lineWidth=i<=index?3.5:2;ctx.strokeStyle=colors[viewRows[i].stage]||"#ccc";ctx.stroke();
+        });
+    }else points=[...regions.values()].map(r=>xy(...r.display_anchor));
+    points.forEach(([x,y],i)=>{
+        const ref=viewRows?null:[...regions.values()][i];
+        const active=viewRows?i===index:ref.id===region?.id;
+        ctx.globalAlpha=viewRows&&i>index?.65:1;
+        ctx.beginPath();ctx.arc(x,y,active?7:3,0,2*Math.PI);ctx.fillStyle=viewRows?(colors[viewRows[i].stage]||"#ccc"):"#b594ff";ctx.fill();
+        if(active){ctx.strokeStyle="white";ctx.lineWidth=2.5;ctx.stroke()}
+        if(ref)label(ctx,x+11,y+4,"Invest "+ref.id);
+    });
+    ctx.globalAlpha=1;
 }
-function update(){
- const name=systems.value,rows=tracks[name],r=rows?rows[+slider.value]:regional[name],photo=el(".photo");
- el(".timeline").hidden=!rows;el("#source").href=r.source;
- const time=rows?new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(r.time))+" IST":"1 Dec 2026";
- el("#date").textContent=time;
- el("#summary").textContent=rows?data.stages[r.stage]+" · "+r.wind+" kt · "+r.pressure+" hPa":r.region+" · "+time+". Approximate region.";
- let frame=data.frames[name+"|"+r.time];photo.hidden=!frame;if(frame)photo.src=frame.src;
- el("#estimate").textContent=rows?[frame?.stage?"Image estimate: "+frame.stage:"",r.change!=null?"Six-hour wind change: "+r.change+" kt":""].filter(Boolean).join(" · "):"Tropical disturbance";
- draw();
+function paint(baseChanged=false){
+    dirtyBase ||= baseChanged;
+    if(!paintQueued){paintQueued=true;requestAnimationFrame(draw)}
 }
-function stop(){clearInterval(timer);timer=null;el("#play").textContent="▶"}
-function select(){stop();let rows=tracks[systems.value];slider.max=rows?rows.length-1:0;slider.value=0;update()}
-systems.onchange=select;slider.oninput=update;el("#layer").onchange=draw;
-el("#play").onclick=()=>{if(timer)return stop();el("#play").textContent="Ⅱ";timer=setInterval(()=>{slider.value=(+slider.value+1)%(+slider.max+1);update()},850)};
-function resizeZoom(f){zoom=Math.max(1,Math.min(8,zoom*f));draw()}
-el("#plus").onclick=()=>resizeZoom(1.4);el("#minus").onclick=()=>resizeZoom(1/1.4);
-el("#home").onclick=()=>{lon=82;lat=15;zoom=1;draw()};
-canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,lon,lat];canvas.setPointerCapture(e.pointerId)};
-canvas.onpointermove=e=>{if(!drag)return;lon=Math.min(109,Math.max(56,drag[2]-(e.clientX-drag[0])/scale()));lat=Math.min(37,Math.max(-8,drag[3]+(e.clientY-drag[1])/scale()));draw()};
-canvas.onpointerup=e=>{if(!drag)return;if(Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5){let rect=canvas.getBoundingClientRect(),best=-1,distance=14;points.forEach(([x,y],i)=>{let d=Math.hypot(x-e.clientX+rect.left,y-e.clientY+rect.top);if(d<distance){distance=d;best=i}});if(best>=0){if(tracks[systems.value])slider.value=best;else systems.value=data.regions[best].id;update()}}drag=null};
-canvas.onpointercancel=()=>drag=null;
-terrain.onload=draw;terrain.src=data.terrain;select();new ResizeObserver(draw).observe(canvas);
-</script></html>
+function resize(){
+    width=Math.max(1,canvas.clientWidth);height=Math.max(1,canvas.clientHeight);
+    ratio=Math.min(2,devicePixelRatio||1);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);paint(true);
+}
+function center(){
+    // Preserve India in the regional context and fit an entire observed track on narrow screens.
+    lon=82;lat=16;zoom=1;
+    if(width<640&&viewRows){
+        const xs=viewRows.map(r=>r.lon),ys=viewRows.map(r=>r.lat);
+        lon=(Math.min(...xs)+Math.max(...xs))/2;lat=(Math.min(...ys)+Math.max(...ys))/2;
+    } else if(!viewRows&&region) {lon=width<640?region.display_anchor[0]:87;lat=width<640?region.display_anchor[1]:11}
+    paint(true);
+}
+function setPanel(open){
+    $("controls").hidden=!open;$("drawer-toggle").setAttribute("aria-expanded",String(open));
+    $("drawer-toggle").lastElementChild.textContent=open?"⌃":"⌄";
+}
+function stop(){
+    clearInterval(timer);timer=null;$("play").textContent="Play";$("play").title="Play the historical observations in sequence";
+}
+function start(){
+    if(!viewRows||viewRows.length<2)return;
+    if(index===viewRows.length-1)show(0);
+    stop();$("play").textContent="Pause";$("play").title="Pause observation playback";
+    timer=setInterval(()=>{
+        show(index+1);
+        if(index===viewRows.length-1)stop();
+    },1050/Number($("speed").value));
+}
+function show(next){
+    index=viewRows?clamp(next,0,viewRows.length-1):0;
+    const r=viewRows?viewRows[index]:region;
+    if(!r)return;
+    $("seek").value=index;$("stats").hidden=!viewRows;$("source").href=r.source;
+    $("source").textContent=viewRows?"IMD source record":"BMKG source record";
+    $("record-type").textContent=viewRows?"Historical observation":"Regional reference";
+    $("status").textContent=viewRows?(data.stages[r.stage]||r.stage):r.status;
+    $("location").textContent=viewRows?r.lat+"°N · "+r.lon+"°E":r.region+" · "+r.date+" · Approximate region";
+    $("wind").textContent=r.wind==null?"—":r.wind+" kt";$("pressure").textContent=r.pressure==null?"—":r.pressure+" hPa";
+    const time=viewRows?format.format(new Date(r.time))+" IST":"";
+    $("when").textContent=time;$("seek").setAttribute("aria-valuetext",time);
+    const frame=viewRows?data.frames[r.storm+"|"+r.time]:null;
+    const photo=$("frame");photo.hidden=!frame;
+    if(frame && photo.getAttribute("src")!==frame.src)photo.src=frame.src;
+    $("frame-hint").textContent=viewRows?(frame?"Matched satellite image":"No matched image at this observation."):"";
+    const estimates=[];
+    if(frame?.stage)estimates.push("Image estimate · "+frame.stage);
+    if(viewRows&&r.change!=null)estimates.push("Six-hour model change · "+(r.change>0?"+":"")+r.change+" kt");
+    $("estimates").textContent=estimates.join(" / ");paint();
+}
+function select(name, time){
+    stop();viewRows=tracks.get(name)||null;region=regions.get(name)||null;
+    if(!viewRows&&!region)return;
+    $("system").value=name;$("timeline").hidden=!viewRows;$("legend").hidden=!viewRows;
+    $("seek").max=viewRows?viewRows.length-1:0;
+    let target=0;
+    if(viewRows && time){
+        const wanted=Date.parse(time);
+        if(Number.isFinite(wanted))target=viewRows.reduce((best,r,i)=>Math.abs(Date.parse(r.time)-wanted)<Math.abs(Date.parse(viewRows[best].time)-wanted)?i:best,0);
+    } else if(viewRows) {
+        const first=viewRows.findIndex(r=>data.frames[r.storm+"|"+r.time]);
+        target=Math.max(0,first);
+    }
+    center();show(target);
+}
+function setZoom(f){zoom=clamp(zoom*f,.8,8);paint(true)}
+$("system").onchange=e=>select(e.target.value);
+$("seek").oninput=e=>{stop();show(Number(e.target.value))};
+$("layer").onchange=()=>paint(true);
+$("drawer-toggle").onclick=()=>setPanel($("controls").hidden);
+$("play").onclick=()=>timer?stop():start();
+$("speed").onchange=()=>{if(timer)start()};
+$("plus").onclick=()=>setZoom(1.4);$("minus").onclick=()=>setZoom(1/1.4);$("home").onclick=center;
+$("full").onclick=async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await $("scene").requestFullscreen()}
+    catch {const notice=$("notice");notice.textContent="Open the explorer in its own tab or use your browser’s fullscreen control.";notice.hidden=false;setTimeout(()=>notice.hidden=true,4500)}
+};
+canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,lon,lat};canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{
+    if(!drag)return;
+    lon=clamp(drag.lon-(e.clientX-drag.x)/scale(),48,117);
+    lat=clamp(drag.lat+(e.clientY-drag.y)/scale(),-12,42);paint(true);
+};
+canvas.onpointerup=e=>{
+    if(!drag)return;
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6){
+        const rect=canvas.getBoundingClientRect();let best=-1,min=15;
+        points.forEach(([x,y],i)=>{
+            const distance=Math.hypot(x+rect.left-e.clientX,y+rect.top-e.clientY);
+            if(distance<min){best=i;min=distance}
+        });
+        if(best>=0){if(viewRows){stop();show(best)}else select([...regions.keys()][best])}
+    }
+    drag=null;
+};
+canvas.onpointercancel=()=>{drag=null};
+canvas.onkeydown=e=>{
+    const offsets={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
+    if(!offsets[e.key])return;
+    e.preventDefault();const [dx,dy]=offsets[e.key];lon=clamp(lon+dx*40/scale(),48,117);lat=clamp(lat+dy*40/scale(),-12,42);paint(true);
+};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
+terrain.onload=()=>paint(true);terrain.onerror=()=>{$("layer").value="coast";paint(true)};terrain.src=data.terrain;
+new ResizeObserver(resize).observe(canvas);resize();
+const requested=params.get("storm");
+const initial=[...tracks.keys(),...regions.keys()].find(name=>requested?.toLowerCase()===name.toLowerCase()) || tracks.keys().next().value || regions.keys().next().value;
+select(initial,params.get("time"));
+setPanel(width>550 && params.get("compact")!=="1");
+</script>
+</body></html>
