@@ -1,8 +1,8 @@
 # Cyclone Atlas · SIH26070
 
-Cyclone Atlas is a historical Indian cyclone dashboard with a Flask web application, an offline presentation export and a retained Streamlit interface. CycloStage-India is its experimental image-stage research engine.
+Cyclone Atlas is a historical Indian cyclone dashboard with a Flask web application and an offline presentation export. CycloStage-India is its experimental image-stage research engine.
 
-## Run the upgraded dashboard
+## Run the dashboard
 
 From the project directory using Python 3.11:
 
@@ -10,11 +10,6 @@ From the project directory using Python 3.11:
     python app.py
 
 Open **http://127.0.0.1:5000**. Start in Overview, select a storm in Track explorer, then open Multi-image analysis and click Analyze images for the four Amphan observations. Presentation mode downloads a self-contained HTML map and four archived model briefings. Open that file directly before disconnecting from the internet. Voice playback uses an installed English or Hindi browser voice. A transcript is available if a matching voice is missing.
-
-The existing Windows launcher **Start Dashboard.cmd** opens the earlier Streamlit interface. Its dependencies and command are:
-
-    python -m pip install -r requirements-local.txt
-    python -m streamlit run streamlit_app.py
 
 ## Workspaces
 
