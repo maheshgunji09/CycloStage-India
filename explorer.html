@@ -29,7 +29,7 @@ footer{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:sp
 #legend{display:flex;gap:9px;flex-wrap:wrap}.key{display:inline-flex;align-items:center;gap:4px}.key i{width:8px;height:8px;border-radius:50%}
 #credits{white-space:nowrap}#notice{position:absolute;right:12px;top:164px;max-width:200px;padding:6px 10px;border-radius:7px;background:#102837}
 @media(max-width:760px){footer{flex-wrap:wrap;gap:3px}#timeline{bottom:54px;gap:5px}#credits{font-size:11px}#drawer{max-height:calc(100% - 126px)}}
-@media(max-width:520px){#drawer{left:7px;top:7px}#tools{top:7px;right:7px}#timeline{width:calc(100% - 14px);padding:7px;display:grid;grid-template-columns:auto 1fr auto;gap:3px 6px}#seek{grid-column:1/-1;grid-row:2;width:100%;margin:2px 0}#when{text-align:center}#legend{gap:6px}footer{padding:4px 7px}}
+@media(max-width:520px){#drawer{left:7px;top:7px}#tools{top:7px;right:7px}#timeline{width:calc(100% - 14px);padding:7px;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:3px 4px}#seek{grid-column:1/-1;grid-row:2;width:100%;margin:2px 0}#when{text-align:center;font-size:12px}#drawer{max-height:calc(100% - 148px)}#legend{gap:6px}footer{padding:4px 7px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -43,13 +43,13 @@ footer{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:sp
 <label for="layer">Base layer</label><select id="layer" title="Switch between NASA composite terrain and offline coastlines"><option value="terrain">Satellite terrain</option><option value="coast">Coastlines</option></select>
 <div id="record"><span class="eyebrow" id="record-type"></span><strong id="status"></strong><span id="location"></span>
 <div class="stats" id="stats"><div title="Maximum sustained wind in the IMD observation, in knots"><strong id="wind"></strong><small>Wind</small></div><div title="Central pressure reported by IMD, in hectopascals"><strong id="pressure"></strong><small>Pressure</small></div></div>
-<img id="frame" hidden alt="Satellite image matched to the selected observation" decoding="async"><div id="frame-hint"></div><div id="estimates"></div>
+<img id="frame" hidden alt="Satellite image matched to the selected observation" decoding="async"><div id="frame-hint"></div><div id="estimates"></div><canvas id="wind-series" width="224" height="54" aria-label="Recorded sustained wind history, selected time marked in cyan" title="Wind history in km/h. Range-only bulletins show their upper bound."></canvas>
 <a id="source" target="_blank" rel="noopener" title="Open the official source for this record">Source record</a>
 </div></div></section>
 <nav class="glass" id="tools" aria-label="Map tools"><button id="plus" aria-label="Zoom in" title="Zoom in">+</button><button id="minus" aria-label="Zoom out" title="Zoom out">−</button><button id="home" aria-label="Reset view" title="Recenter on the selected storm">⌖</button><button id="full" aria-label="Toggle fullscreen" title="Present the map in fullscreen">⛶</button></nav>
 <div id="notice" hidden role="status"></div>
 <section id="timeline" class="glass" aria-label="Observation timeline">
-<button id="play" title="Play the historical observations in sequence">Play</button>
+<button id="restart" title="Restart at the first recorded position" aria-label="Restart timeline">↺</button><button id="play" title="Play the historical observations in sequence">Play</button>
 <output id="when" title="Archive observation time in India Standard Time"></output>
 <input id="seek" type="range" min="0" max="0" value="0" aria-label="Observation time" title="Scrub through the time-stamped observations">
 <select id="speed" aria-label="Playback speed" title="Choose observation playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
@@ -131,6 +131,14 @@ function draw(){
         if(ref)label(ctx,x+11,y+4,"Invest "+ref.id);
     });
     ctx.globalAlpha=1;
+    const info=viewRows && data.recent[viewRows[0].storm];
+    if(info){
+        const [north,east]=info.landfall_position,[x,y]=xy(east,north);
+        ctx.strokeStyle="#fff";ctx.strokeRect(x-4,y-4,8,8);label(ctx,x+8,y,"Landfall · "+info.landfall);
+        label(ctx,points[0][0]+8,points[0][1]+15,"Formation");
+        const peak=viewRows.findIndex(r=>r.stage===info.peak);
+        if(peak>=0)label(ctx,points[peak][0]+8,points[peak][1]-9,"Peak recorded · "+info.peak);
+    }
 }
 function paint(baseChanged=false){
     dirtyBase ||= baseChanged;
@@ -165,26 +173,39 @@ function start(){
         if(index===viewRows.length-1)stop();
     },1050/Number($("speed").value));
 }
+function windSeries(){
+    const canvas=$("wind-series"),g=canvas.getContext("2d");canvas.hidden=!viewRows;
+    if(!viewRows)return;
+    g.clearRect(0,0,224,54);
+    const t0=Date.parse(viewRows[0].time),span=Math.max(1,Date.parse(viewRows.at(-1).time)-t0);
+    const values=viewRows.map(r=>r.wind_max_kmh??(r.wind!=null?r.wind*1.852:null)),peak=Math.max(1,...values);
+    const x=r=>4+216*(Date.parse(r.time)-t0)/span;
+    g.fillStyle="#afc6d3";g.fillText("Wind · km/h",4,10);
+    viewRows.forEach((r,i)=>{if(values[i]==null)return;g.fillStyle=i===index?"white":"#64dedd";g.beginPath();g.arc(x(r),48-values[i]/peak*30,i===index?3:1.7,0,Math.PI*2);g.fill()});
+    g.strokeStyle="#54b9c2";g.beginPath();g.moveTo(x(viewRows[index]),14);g.lineTo(x(viewRows[index]),52);g.stroke();
+}
 function show(next){
     index=viewRows?clamp(next,0,viewRows.length-1):0;
-    const r=viewRows?viewRows[index]:region;
+    const r=viewRows?viewRows[index]:region;windSeries();
     if(!r)return;
     $("seek").value=index;$("stats").hidden=!viewRows;$("source").href=r.source;
     $("source").textContent=viewRows?"IMD source record":"BMKG source record";
-    $("record-type").textContent=viewRows?"Historical observation":"Regional reference";
+    $("record-type").textContent=viewRows?(r.status||"Historical observation"):"Regional reference";
     $("status").textContent=viewRows?(data.stages[r.stage]||r.stage):r.status;
     $("location").textContent=viewRows?r.lat+"°N · "+r.lon+"°E":r.region+" · "+r.date+" · Approximate region";
-    $("wind").textContent=r.wind==null?"—":r.wind+" kt";$("pressure").textContent=r.pressure==null?"—":r.pressure+" hPa";
+    $("wind").textContent=r.wind==null?(r.wind_min_kmh?r.wind_min_kmh+"–"+r.wind_max_kmh+" km/h":"—"):r.wind+" kt";$("pressure").textContent=r.pressure==null?"—":r.pressure+" hPa";
     const time=viewRows?format.format(new Date(r.time))+" IST":"";
     $("when").textContent=time;$("seek").setAttribute("aria-valuetext",time);
     const frame=viewRows?data.frames[r.storm+"|"+r.time]:null;
     const photo=$("frame");photo.hidden=!frame;
     if(frame && photo.getAttribute("src")!==frame.src)photo.src=frame.src;
-    $("frame-hint").textContent=viewRows?(frame?"Matched satellite image":"No matched image at this observation."):"";
+    $("frame-hint").textContent=viewRows?(frame?(r.scan_start?r.sensor+" · scan "+r.scan_start.slice(11,16)+" UTC":"Matched satellite image"):"No matched image at this observation."):"";
     const estimates=[];
+    if(r.status&&index>0)estimates.push((Date.parse(r.time)-Date.parse(viewRows[index-1].time))/3600000+" h since previous archived position");
     if(frame?.stage)estimates.push("Image estimate · "+frame.stage);
     if(viewRows&&r.change!=null)estimates.push("Six-hour model change · "+(r.change>0?"+":"")+r.change+" kt");
     $("estimates").textContent=estimates.join(" / ");paint();
+    if(viewRows && parent!==window && ["http:","https:"].includes(location.protocol))parent.postMessage({type:"atlas-observation",storm:r.storm,time:r.time},location.origin);
 }
 function select(name, time){
     stop();viewRows=tracks.get(name)||null;region=regions.get(name)||null;
@@ -202,6 +223,7 @@ function select(name, time){
     center();show(target);
 }
 function setZoom(f){zoom=clamp(zoom*f,.8,8);paint(true)}
+$("restart").onclick=()=>{stop();show(0)};
 $("system").onchange=e=>select(e.target.value);
 $("seek").oninput=e=>{stop();show(Number(e.target.value))};
 $("layer").onchange=()=>paint(true);

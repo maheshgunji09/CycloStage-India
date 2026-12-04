@@ -1,0 +1,293 @@
+{
+  "Image baseline": {
+    "name": "external",
+    "accuracy": 0.19047619047619047,
+    "ordinal_mae": 1.4285714285714286,
+    "macro_f1": 0.11153846153846154,
+    "confusion": [
+      [
+        0,
+        0,
+        1,
+        0,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        2,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        3,
+        0,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        4,
+        3,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "adjacent_errors": [
+      {
+        "actual": "SCS",
+        "predicted": "CS",
+        "count": 3
+      },
+      {
+        "actual": "SCS",
+        "predicted": "VSCS",
+        "count": 2
+      },
+      {
+        "actual": "VSCS",
+        "predicted": "SCS",
+        "count": 3
+      }
+    ],
+    "per_class": [
+      {
+        "stage": "D",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 3
+      },
+      {
+        "stage": "DD",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 1
+      },
+      {
+        "stage": "CS",
+        "precision": 0.2,
+        "recall": 0.6666666666666666,
+        "f1": 0.3076923076923077,
+        "support": 3
+      },
+      {
+        "stage": "SCS",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 5
+      },
+      {
+        "stage": "VSCS",
+        "precision": 0.2857142857142857,
+        "recall": 0.2222222222222222,
+        "f1": 0.25,
+        "support": 9
+      },
+      {
+        "stage": "ESCS",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      {
+        "stage": "SuCS",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      }
+    ],
+    "count": 21,
+    "correct": 4,
+    "neighbouring_accuracy": 0.5714285714285714,
+    "weighted_f1": 0.15109890109890112
+  },
+  "Ordinal transition model": {
+    "name": "external",
+    "accuracy": 0.23809523809523808,
+    "ordinal_mae": 1.2380952380952381,
+    "macro_f1": 0.20606060606060606,
+    "confusion": [
+      [
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        3,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        1,
+        2,
+        4,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "adjacent_errors": [
+      {
+        "actual": "DD",
+        "predicted": "D",
+        "count": 1
+      },
+      {
+        "actual": "CS",
+        "predicted": "SCS",
+        "count": 1
+      },
+      {
+        "actual": "SCS",
+        "predicted": "CS",
+        "count": 1
+      },
+      {
+        "actual": "VSCS",
+        "predicted": "SCS",
+        "count": 4
+      }
+    ],
+    "per_class": [
+      {
+        "stage": "D",
+        "precision": 0.5,
+        "recall": 1.0,
+        "f1": 0.6666666666666666,
+        "support": 3
+      },
+      {
+        "stage": "DD",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 1
+      },
+      {
+        "stage": "CS",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 3
+      },
+      {
+        "stage": "SCS",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 5
+      },
+      {
+        "stage": "VSCS",
+        "precision": 1.0,
+        "recall": 0.2222222222222222,
+        "f1": 0.36363636363636365,
+        "support": 9
+      },
+      {
+        "stage": "ESCS",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      {
+        "stage": "SuCS",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      }
+    ],
+    "count": 21,
+    "correct": 5,
+    "neighbouring_accuracy": 0.5714285714285714,
+    "weighted_f1": 0.25108225108225113
+  }
+}

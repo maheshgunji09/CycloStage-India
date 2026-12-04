@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "app.py": {
-      "excludeFiles": "{incyde_index.txt,__pycache__/**,.devcontainer/**,prepare_images.py,incyde_probe.py,requirements-local.txt,tests/**,test_*.py,resnet_experiment.py,*.tmp.pdf,*.tmp.png}"
+      "excludeFiles": "{datasets/source_documents/**,datasets/*/original_images/**,incyde_index.txt,__pycache__/**,.devcontainer/**,prepare_images.py,incyde_probe.py,requirements-local.txt,tests/**,test_*.py,resnet_experiment.py,*.tmp.pdf,*.tmp.png}"
     }
   }
 }

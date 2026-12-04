@@ -71,3 +71,44 @@ To repeat browser checks, install websockets 15 or newer in the testing environm
 4. Merge the reviewed branch into the production branch configured for cycloneproject-black.vercel.app, or promote the verified preview in Vercel.
 
 The production deployment has not been updated by these local changes.
+
+## 2026 IMD operational archive
+
+The overview opens the 2026 archive through three cyclone cards. Choose **Analyze cyclone** for four chronological sample images, **View track** for playback, or **Explore dataset** for records and CSV export. The comparison slider displays the latest available scan of each cyclone at the selected elapsed hour. The research laboratory links the external evaluation report.
+
+| Cyclone | IMD positions | Unique thermal infrared scans | Stages with images |
+| --- | ---: | ---: | --- |
+| Akvan | 33 | 29 | D, DD, CS, SCS |
+| Murasu | 26 | 24 | D, DD, CS, SCS |
+| Arnab | 27 | 21 | D, DD, CS, SCS, VSCS |
+
+Each storm directory under `datasets` contains the reviewed source table, original panels, 256-pixel WebP crops, operational track, transition intervals, metadata, source URLs and external evaluation. Presentation files under `Sample Images` reference the same canonical crops. `datasets/recent.json` summarizes coverage and missing fields. `datasets/evaluation.json` includes per-scan predictions, class probabilities, confusion matrices, class support, weighted and macro F1, ordinal error, neighbouring-stage accuracy, transition subsets, historical comparison and model hashes.
+
+These are preliminary IMD national bulletins, RSMC advisories and press releases. Each row links its source. Image metadata includes a separate source, PDF page, scan start and scan end. Original embedded satellite panels are retained locally. Crops omit product headers and bulletin intensity annotations. Geographical overlays from the satellite product remain visible. These images are rendered bulletin products. Calibrated MOSDAC radiance files and final IMD best tracks were unavailable in this collection.
+
+The reference stage belongs to the IMD position observation. Scan starts differ by up to three hours. Stage-change flags compare consecutive archived positions across the reported interval. A stable endpoint pair cannot rule out changes within a gap. Wind ranges retain their published endpoints. Scalar wind and pressure columns are populated where available from advisories. A quality note identifies conflicting wind estimates. Landfall times describe crossing windows. The remnant date records weakening to a low-pressure system.
+
+### Reproduce or extend the archive
+
+Run from the project root using Python 3.11 and the existing local dependencies.
+
+```powershell
+python -m pip install -r requirements-local.txt
+python build_recent.py
+python evaluate_recent.py
+python -m unittest discover -s tests
+python -m unittest test_research
+python app.py
+```
+
+To import additional official bulletins, install the optional local packages with `python -m pip install requests pypdf`. Run `python import_imd_bulletins.py` and `python import_imd_pressure.py`, inspect changes in each storm's `reviewed.csv`, then rebuild and evaluate. Both importers match the analysis timestamp. The pressure importer also matches the coordinates. The source PDF cache stays under the ignored `datasets/source_documents` directory.
+
+For a manual import, register the official URL in `datasets/bulletins.json`, retain the original embedded satellite panel in the storm's `original_images` directory under the source PDF basename, and append a reviewed row in UTC order. Record the image document, PDF page, sensor, scan window and day offset where the scan crosses a UTC date relative to the position report. Check the panel's geographical extent before applying the crop for its domain. Rebuild with `build_recent.py` to validate times, spatial coordinates, wind fields and image uniqueness. Review the exported crops and missing-field counts. Use a separate dataset version if a subsequent final best track revises an operational label.
+
+Both deployed classifiers were frozen for external scoring. The baseline classified 19 of 74 images correctly, and the ordinal model classified 17 of 74 correctly. The ordinal model used its temporal prior on 17 frames with supported scan intervals. Research metrics describe this three-storm sample. They measure agreement with operational labels and do not establish operational forecasting skill.
+
+### Changed files and deployment
+
+Data preparation is in `build_recent.py`, `import_imd_bulletins.py`, `import_imd_pressure.py` and `evaluate_recent.py`. The Flask integration is in `app.py`. The views and interactions are in `explorer.html`, `templates/atlas.html`, `templates/presentation.html` and `public/static/atlas.{js,css}`. The new archive and demonstration files live under `datasets` and `Sample Images`. Regression coverage is in `tests/test_recent.py` and `tests/dashboard_browser.py`. The ignore files and Vercel function configuration exclude local acquisition caches and full-size originals from deployment. The repository retains the originals for offline research. Follow the existing Vercel deployment steps above with the generated data and model artifacts included.
+
+Local verification on 4 December 2026 passed nine dashboard and dataset tests, four research tests, the desktop and mobile browser suite, and the offline map playback suite. In one warm Chrome run, the overview document loaded in 342 ms and four Akvan images took 62 ms from click to rendered results. Hosted latency and device voice availability vary.

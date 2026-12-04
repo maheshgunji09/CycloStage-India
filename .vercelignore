@@ -10,3 +10,5 @@ test_*.py
 resnet_experiment.py
 *.tmp.pdf
 *.tmp.png
+datasets/source_documents/
+datasets/*/original_images/

@@ -36,6 +36,22 @@ def records(name):
     return json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else []
 
 
+@lru_cache(maxsize=1)
+def recent_tracks():
+    return [r for info in records("datasets/recent.json")
+            for r in records("datasets/"+info["name"].lower()+"_2026/cyclone_track.json")]
+
+
+def sample_collection(name=None):
+    if name in {item["name"] for item in records("datasets/recent.json")}:
+        return records("Sample Images/"+name+"/manifest.json")
+    return records("samples.json")
+
+
+def all_samples():
+    return records("samples.json") + [r for r in recent_tracks() if r["image"]]
+
+
 def local_time(value):
     return (
         datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -63,8 +79,8 @@ def make_thumbnail_uri(path, size=(220, 220), quality=80):
 
 @lru_cache(maxsize=2)
 def build_explorer_html(offline=False):
-    tracks = records("tracks.json")
-    samples = records("samples.json")
+    tracks = records("tracks.json") + recent_tracks()
+    samples = all_samples()
     training = records("training/incyde/manifest.json")
     regions = records("regional_systems.json")
     template = (ROOT / "explorer.html").read_text(encoding="utf-8-sig")
@@ -86,7 +102,7 @@ def build_explorer_html(offline=False):
         rows.append(dict(row, change=round(change, 1) if change is not None else None))
 
     data = dict(
-        tracks=rows,
+        tracks=rows, recent={r["name"]:r for r in records("datasets/recent.json")},
         regions=regions,
         stages=STAGES,
         frames=frames,
@@ -113,7 +129,7 @@ def analyze_batch(batch, engine="baseline"):
         rows = [r for _,_,r in batch]
         times = None
         if all(rows) and len({r["storm"] for r in rows}) == 1:
-            sequence = [r["time"] for r in rows]
+            sequence = [r.get("scan_start") or r["time"] for r in rows]
             if len(set(sequence)) == len(sequence):
                 times = sequence
         output = predict_sequence(paths,times)
@@ -139,11 +155,11 @@ VIEWS = {
 
 @lru_cache(maxsize=1)
 def catalog():
-    samples = records("samples.json")
+    samples = all_samples()
     frames = { (r["storm"],r["time"]): r["image"] for r in samples }
     frames.update({(r["storm"],r["time"]): "training/incyde/"+r["image"]
                    for r in records("training/incyde/manifest.json")})
-    rows = [dict(r, image=frames.get((r["storm"],r["time"]))) for r in records("tracks.json")]
+    rows = [dict(r, image=frames.get((r["storm"],r["time"]))) for r in records("tracks.json") + recent_tracks()]
     groups = defaultdict(list)
     for r in rows:
         groups[r["storm"]].append(r)
@@ -169,9 +185,9 @@ def index():
     storm = request.args.get("storm")
     if storm not in groups:
         storm = next(iter(groups))
-    samples = records("samples.json")
+    samples = sample_collection(storm)
     return render_template("atlas.html", view=view, views=VIEWS, groups=groups, frames=frames,
-                           storm=storm, stages=STAGES, samples=samples, local_time=local_time,
+                           recent=records("datasets/recent.json"), external=records("datasets/evaluation.json") if view=="research" else None, storm=storm, stages=STAGES, samples=samples, local_time=local_time,
                            baseline=model.read_metrics(), change=records("models/change.json"),
                            voice_estimates=archived_estimates() if view=="broadcaster" else {},
                            research_available=(ROOT/"models/research.json").exists(),
@@ -218,14 +234,14 @@ def explanation(name):
 
 @lru_cache(maxsize=1)
 def known_images():
-    rows = records("samples.json") + [dict(r,image="training/incyde/"+r["image"])
+    rows = all_samples() + [dict(r,image="training/incyde/"+r["image"])
                                       for r in records("training/incyde/manifest.json")]
     return {hashlib.sha256((ROOT/r["image"]).read_bytes()).digest():r for r in rows}
 
 
 @app.get("/presentation/download")
 def offline_deck():
-    samples = records("samples.json")
+    samples = sample_collection(request.args.get("storm"))[:4]
     batch = [(Path(r["image"]).name,(ROOT/r["image"]).read_bytes(),r) for r in samples]
     estimates, previews, probabilities, _ = analyze_batch(batch)
     slides = list(zip(samples,estimates,previews,probabilities))
@@ -247,6 +263,10 @@ def api_analyze():
         payload = request.get_json(silent=True) or {}
         if not isinstance(payload, dict):
             return jsonify(error="Expected an object with sample_indices."), 400
+        collection = payload.get("collection", "Amphan")
+        if collection not in ["Amphan"] + [s["name"] for s in records("datasets/recent.json")]:
+            return jsonify(error="Unknown sample collection."),400
+        samples = sample_collection(collection)
         indices = payload.get("sample_indices", [])
         if not isinstance(indices, list) or not indices or len(indices) > 4:
             return jsonify(error="Select between 1 and 4 sample observations."), 400
@@ -295,7 +315,12 @@ def api_analyze():
                 lon=row.get("lon"),
                 wind=row.get("wind"),
                 stage_label=stage_name(row["stage"]).lower(),
-                source=row.get("source"),
+                source=row.get("source"), pressure=row.get("pressure"),
+                scan_start=row.get("scan_start"), transition=row.get("transition"),
+                wind_range_kmh=[row.get("wind_min_kmh"),row.get("wind_max_kmh")],
+                correct=prediction==row.get("stage_code",row["stage"]) if prediction else None,
+                previous_stage=row.get("previous_stage"),sensor=row.get("sensor"),image_source=row.get("image_source"),
+                ordinal_error=abs(model.STAGES.index(row.get("stage_code",row["stage"]))-model.STAGES.index(prediction)) if prediction else None,
             )
         results.append(
             dict(
@@ -317,6 +342,11 @@ def api_analyze():
             )
 
     return jsonify(results=results, summaries=summaries,engine=engine)
+
+
+@app.get("/recent-evaluation.json")
+def external_evaluation():
+    return send_file(ROOT/"datasets/evaluation.json",conditional=True)
 
 
 @app.route("/api/health")
