@@ -102,8 +102,47 @@ if(view==="transitions"){
 }
 if(view==="dataset"){
  const filtered=()=>rows().filter(r=>(!$("stage").value||r.stage===$("stage").value)&&(!$("matched").checked||r.image));
- function draw(){const records=filtered();$("count").textContent=records.length+" matching observations";$("records").innerHTML=table(["Time (IST)","Stage","Wind (kt unless indicated)","Pressure (hPa)","Position","Frame","Provenance"],records.map(r=>[ist(r.time),esc(r.stage)+(r.quality_note?" · "+esc(r.quality_note):""),r.wind!=null?esc(r.wind):r.wind_min_kmh?r.wind_min_kmh+"–"+r.wind_max_kmh+" km/h":"—",esc(r.pressure),esc(r.lat)+"°N, "+esc(r.lon)+"°E",r.image?`<a target="_blank" href="/frame/${encodeURI(r.image)}">View image</a>`:"—",`<a href="${esc(r.source)}" target="_blank" rel="noopener">IMD</a>`]))}
+ function draw(){const records=filtered();$("count").textContent=records.length+" observations · "+(records[0]?.partition||"—")+" partition · "+records.filter(r=>!r.image).length+" missing images · "+records.filter(r=>r.pressure==null).length+" missing pressures · "+Object.keys(stages).map(s=>s+" "+records.filter(r=>r.stage===s).length).join(" / ");$("records").innerHTML=table(["Time (IST)","Stage","Wind (kt unless indicated)","Pressure (hPa)","Position","Frame","Provenance"],records.map(r=>[ist(r.time),esc(r.stage)+(r.quality_note?" · "+esc(r.quality_note):""),r.wind!=null?esc(r.wind):r.wind_min_kmh?r.wind_min_kmh+"–"+r.wind_max_kmh+" km/h":"—",esc(r.pressure),esc(r.lat)+"°N, "+esc(r.lon)+"°E",r.image?`<a target="_blank" href="/frame/${encodeURI(r.image)}"><img loading="lazy" width="66" height="66" alt="Satellite observation" src="/thumbnail/${encodeURI(r.image)}"></a>`:"—",`<a href="${esc(r.source)}" target="_blank" rel="noopener">IMD</a>`]))}
  [$("storm"),$("stage"),$("matched")].forEach(el=>el.onchange=draw);draw();
  $("csv").onclick=()=>{const keys=[...new Set(rows().flatMap(Object.keys))];download("cyclone-observations.csv",[keys.join(","),...filtered().map(r=>keys.map(k=>'"'+String(r[k]??"").replaceAll('"','""')+'"').join(","))].join("\r\n"),"text/csv")};
 }
 
+function seriesChart(series, labels, times){
+ const width=640,height=160,all=series.flat(),lo=Math.min(...all),span=Math.max(1,Math.max(...all)-lo);
+ const x=i=>35+(times[i]-times[0])*590/Math.max(1,times.at(-1)-times[0]);
+ const y=v=>height-18-(v-lo)*112/span;
+ return '<svg viewBox="0 0 640 160" class="chart" role="img" aria-label="'+esc(labels.join(' and '))+'">'+series.map((s,k)=>'<polyline fill="none" stroke="'+['#69e6e0','#ffa970'][k]+'" stroke-width="2" points="'+s.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>').join('')+'</svg><small>'+esc(labels[0])+' (cyan) · '+esc(labels[1])+' (orange) · horizontal axis UTC</small>';
+}
+if(view==="research" && $("study-data")){
+ const data=JSON.parse($("study-data").textContent);
+ function timeline(){
+   const rows=data[$("cohort").value].rows.filter(r=>r.storm===$("study-storm").value).sort((a,b)=>a.time.localeCompare(b.time));
+   const codes=["D","DD","CS","SCS","VSCS","ESCS","SuCS"];
+   const m=data[$("cohort").value].per_storm[$("study-storm").value];
+   $("storm-score").textContent=m.count+" images · accuracy "+(100*m.accuracy).toFixed(1)+"% · macro F1 "+m.macro_f1.toFixed(3);
+   $("stage-timeline").innerHTML=seriesChart([rows.map(r=>codes.indexOf(r.stage)),rows.map(r=>codes.indexOf(r.predicted))],["IMD","Hybrid"],rows.map(r=>Date.parse(r.time)))+table(["Observation (IST)","IMD","Hybrid","Score"],rows.map(r=>[ist(r.time),r.stage,r.predicted,r.score.toFixed(3)]));
+ }
+ function draw(){
+   const e=data[$("cohort").value],m=e.overall,codes=m.per_class.map(r=>r.stage);
+   $("study-summary").textContent='Weighted F1 '+m.weighted_f1.toFixed(3)+' · within one stage '+(100*m.within_one).toFixed(1)+'% · '+m.neighbouring+' adjacent errors · '+m.distant+' distant errors. '+['transition','stable'].map(k=>k+' window accuracy '+(e[k]?(100*e[k].accuracy).toFixed(1)+'% · macro F1 '+e[k].macro_f1.toFixed(3)+' (n='+e[k].count+')':'unavailable')).join(' · ');
+   $("stage-metrics").innerHTML=table(["Stage","Precision","Recall","F1","Support"],m.per_class.map(r=>[r.stage,r.precision.toFixed(2),r.recall.toFixed(2),r.f1.toFixed(2),r.support]));
+   $("matrix").innerHTML=table(["IMD / model",...codes],m.confusion.map((row,i)=>[codes[i],...row.map((n,j)=>'<button data-i="'+i+'" data-j="'+j+'" title="Inspect '+codes[i]+' predicted as '+codes[j]+'" '+(n?'':'disabled')+'>'+n+'</button>')]));
+   $("mistakes").replaceChildren();
+   $("matrix").onclick=event=>{const b=event.target.closest('button');if(!b)return;
+     $("mistakes").innerHTML=e.rows.filter(r=>r.stage===codes[b.dataset.i]&&r.predicted===codes[b.dataset.j]).map(r=>'<article><img loading="lazy" src="/thumbnail/'+encodeURI(r.image)+'" alt="Matched infrared image"><p>'+esc(r.storm)+' · '+ist(r.time)+'<br>'+r.stage+' → '+r.predicted+' · distance '+r.distance+' · score '+r.score.toFixed(3)+'</p></article>').join('');};
+   $("study-storm").replaceChildren(...Object.keys(e.per_storm).map(n=>new Option(n,n)));timeline();
+ }
+ $("cohort").onchange=draw;$("study-storm").onchange=timeline;draw();
+}
+if(view==="forecast"){
+ const data=JSON.parse($("forecast-data").textContent);
+ function show(){
+   const run=data[$("horizon").value],m=run.models[$("forecast-model").value],score=m.test;
+   const rows=m.issued.filter(r=>r.storm===$("forecast-storm").value).sort((a,b)=>a.time.localeCompare(b.time));
+   $("forecast-score").textContent='All held-out storms · MAE '+score.mae.toFixed(2)+' kt · RMSE '+score.rmse.toFixed(2)+' kt · direction '+(100*score.direction).toFixed(1)+'% · persistence MAE '+run.models.Persistence.test.mae.toFixed(2)+' kt · '+score.n+' forecasts. Validation-selected model: '+run.selected+'.';
+   $("forecast-plot").innerHTML=seriesChart([rows.map(r=>r.actual),rows.map(r=>r.predicted)],["Recorded wind at valid time","Forecast wind"],rows.map(r=>Date.parse(r.valid)));
+   $("forecast-rows").innerHTML=table(["Issued (IST)","Valid (IST)","Initial wind","Forecast change","Forecast wind","Actual wind"],rows.map(r=>[ist(r.time),ist(r.valid),r.wind,r.delta.toFixed(1),r.predicted.toFixed(1),r.actual]));
+ }
+ function horizon(){const r=data[$("horizon").value];$("forecast-model").replaceChildren(...Object.keys(r.models).map(n=>new Option(n,n)));$("forecast-model").value=r.selected;$("forecast-storm").replaceChildren(...[...new Set(r.models.Persistence.issued.map(p=>p.storm))].map(n=>new Option(n,n)));show()}
+ $("horizon").onchange=horizon;$("forecast-model").onchange=$("forecast-storm").onchange=show;horizon();
+}

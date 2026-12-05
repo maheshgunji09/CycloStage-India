@@ -78,6 +78,14 @@ async def exercise(ws, origin):
     await open_view("research")
     await js('document.querySelector("details summary").click()')
     assert await js('document.querySelectorAll("table").length>=4 && document.querySelector("details").open')
+    await js('document.querySelector("#matrix button:not(:disabled)").click()')
+    await js('document.querySelector("#mistakes img").scrollIntoView()')
+    await wait('document.querySelector("#mistakes img")?.naturalWidth>0')
+    await js('document.querySelector("#cohort").value="external";document.querySelector("#cohort").onchange()')
+    assert await js('document.querySelector("#study-storm").options.length===3')
+    await open_view("forecast")
+    await js('document.querySelector("#horizon").value="24";document.querySelector("#horizon").onchange()')
+    assert await js('document.querySelectorAll("#forecast-rows tbody tr").length>0')
     await open_view("dataset")
     await js('document.querySelector("#matched").click()')
     assert await js('document.querySelectorAll("#records tbody tr").length===document.querySelectorAll("#records a[href^=\'/frame/\']").length')
@@ -101,7 +109,7 @@ async def exercise(ws, origin):
         await js('document.querySelector("#slide").selectedIndex=4;document.querySelector("#slide").dispatchEvent(new Event("change"))')
         assert await js('document.querySelectorAll("article")[3].hidden===false && document.querySelectorAll("article img")[3].naturalWidth>0')
     assert not errors,errors
-    print(f"PASS desktop workflows and all ten mobile layouts. Warm four-image click-to-results {elapsed:.3f}s.")
+    print(f"PASS desktop workflows and all mobile layouts. Warm four-image click-to-results {elapsed:.3f}s.")
 
 
 if __name__=="__main__":

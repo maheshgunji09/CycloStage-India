@@ -1,0 +1,4 @@
+<section class="card"><h2>Historical wind forecasts</h2><p>Experimental retrospective forecasts. Each forecast uses the storm's wind at issuance and three and six hours earlier, plus its position at issuance. Wind is measured in knots.</p>
+<div class="filters"><label>Forecast horizon<select id="horizon">{% for h in forecasts %}<option>{{h}}</option>{% endfor %}</select></label><label>Regression model<select id="forecast-model"></select></label><label>Held-out cyclone<select id="forecast-storm"></select></label></div>
+<p id="forecast-score"></p><div id="forecast-plot"></div><div class="tablebox" id="forecast-rows"></div></section>
+<script type="application/json" id="forecast-data">{{forecasts|tojson}}</script>

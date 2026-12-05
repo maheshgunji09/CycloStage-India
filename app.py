@@ -1,4 +1,5 @@
 """Vercel-ready Flask web application for Cyclone Atlas | SIH26070."""
+import csv
 import base64
 import hashlib
 import io
@@ -42,6 +43,17 @@ def recent_tracks():
             for r in records("datasets/"+info["name"].lower()+"_2026/cyclone_track.json")]
 
 
+@lru_cache(maxsize=1)
+def historical_frames():
+    return [dict(r,image=folder+"/"+r["image"]) for folder in
+            ("training/incyde","training/hudhud","training/historical","training/mosdac") for r in records(folder+"/manifest.json")]
+
+
+@lru_cache(maxsize=1)
+def all_tracks():
+    return records("tracks.json")+records("datasets/hudhud_track.json")+records("datasets/historical_tracks.json")+recent_tracks()
+
+
 def sample_collection(name=None):
     if name in {item["name"] for item in records("datasets/recent.json")}:
         return records("Sample Images/"+name+"/manifest.json")
@@ -79,20 +91,19 @@ def make_thumbnail_uri(path, size=(220, 220), quality=80):
 
 @lru_cache(maxsize=2)
 def build_explorer_html(offline=False):
-    tracks = records("tracks.json") + recent_tracks()
+    tracks = all_tracks()
     samples = all_samples()
-    training = records("training/incyde/manifest.json")
     regions = records("regional_systems.json")
     template = (ROOT / "explorer.html").read_text(encoding="utf-8-sig")
 
     frames = {}
-    all_rows = samples + [dict(r, image="training/incyde/" + r["image"]) for r in training]
+    all_rows = samples + historical_frames()
     estimates = archived_estimates()
     for row in all_rows:
         path = ROOT / row["image"]
         estimate = estimates.get(row["image"])
         frames[row["storm"] + "|" + row["time"]] = dict(
-            src=make_thumbnail_uri(path) if offline else '/thumbnail/'+quote(row['image']),
+            src=make_thumbnail_uri(path,(96,96),52) if offline else '/thumbnail/'+quote(row['image']),
             stage=stage_name(estimate) if estimate else None,
         )
 
@@ -124,6 +135,10 @@ def analyze_batch(batch, engine="baseline"):
             thumbnail.save(buffer,format="JPEG",quality=78)
             previews.append(jpeg_uri(buffer.getvalue()))
         paths.append(io.BytesIO(raw))
+    if engine == "hybrid":
+        from stage_study import predict
+        probs=predict(paths,records("models/hybrid.json"))
+        return [max(p,key=p.get) for p in probs],previews,probs,[False]*len(paths)
     if engine == "transition":
         from research import predict_sequence
         rows = [r for _,_,r in batch]
@@ -147,6 +162,7 @@ VIEWS = {
     "time": ("Cyclone time machine", "Replay a historical observation"),
     "comparison": ("Cyclone comparison", "Compare recorded storm evolution"),
     "transitions": ("Transition analysis", "Follow changes between recorded stages"),
+    "forecast": ("Intensity forecast","Compare historical wind forecasts with observations"),
     "research": ("AI research laboratory", "Inspect experiments and model limitations"),
     "dataset": ("Dataset explorer", "Browse sourced observations and matched images"),
     "presentation": ("Presentation mode", "Present the archive offline or full screen"),
@@ -157,9 +173,30 @@ VIEWS = {
 def catalog():
     samples = all_samples()
     frames = { (r["storm"],r["time"]): r["image"] for r in samples }
-    frames.update({(r["storm"],r["time"]): "training/incyde/"+r["image"]
-                   for r in records("training/incyde/manifest.json")})
-    rows = [dict(r, image=frames.get((r["storm"],r["time"]))) for r in records("tracks.json") + recent_tracks()]
+    frames.update({(r["storm"],r["time"]):r["image"] for r in historical_frames()})
+    from stage_study import split,windows
+    markers=windows(all_tracks())
+    image_metadata={r["image"]:r for r in all_samples()+historical_frames()}
+    rows=[]
+    for original in all_tracks():
+        key=(original["storm"],original["time"])
+        row=dict(original,image=frames.get(key),observation_id="|".join(key),partition=split(key[0]),
+                 transition_window=markers[key])
+        if row["image"]:
+            meta=image_metadata[row["image"]]
+            row.setdefault("image_source",meta.get("image_source") or meta["source"])
+            if meta.get("sensor"):row["sensor"]=meta["sensor"]
+            row.setdefault("scan_start",meta.get("scan_start") or row["time"])
+        row.setdefault("cyclone_id",key[0]+"-"+key[1][:4])
+        row.setdefault("sensor","INSAT-3D/3DR archive" if row["image"] else None)
+        if key[0]=="Amphan" and row["image"]:row["sensor"]="INSAT-3D enhanced colour"
+        row.setdefault("status","Reviewed IMD track" if not row.get("quality_note") else "Flagged IMD observation")
+        rows.append(row)
+    by_storm={}
+    for row in sorted(rows,key=lambda r:(r["storm"],r["time"])):
+        prev=by_storm.get(row["storm"])
+        row.setdefault("transition",row["stage"]!=prev if prev else None)
+        by_storm[row["storm"]]=row["stage"]
     groups = defaultdict(list)
     for r in rows:
         groups[r["storm"]].append(r)
@@ -173,6 +210,9 @@ def archived_estimates():
     names = list(dict.fromkeys(catalog()[1].values()))
     if not model.model_available():
         return {}
+    cache=records("models/map_estimates.json") or {}
+    if set(cache.get("stages",{}))==set(names) and cache.get("artifact")==hashlib.sha256((ROOT/"models/image.json").read_bytes()).hexdigest():
+        return cache["stages"]
     return dict(zip(names,model.predict_images([ROOT/name for name in names]),strict=True))
 
 
@@ -188,7 +228,8 @@ def index():
     samples = sample_collection(storm)
     return render_template("atlas.html", view=view, views=VIEWS, groups=groups, frames=frames,
                            recent=records("datasets/recent.json"), external=records("datasets/evaluation.json") if view=="research" else None, storm=storm, stages=STAGES, samples=samples, local_time=local_time,
-                           baseline=model.read_metrics(), change=records("models/change.json"),
+                           resnet_study=records("models/expanded_resnet.json") if view=="research" else None,study=records("models/study.json") if view=="research" else None,
+                           forecasts=records("models/forecast_study.json") if view=="forecast" else None,baseline=model.read_metrics(), change=records("models/change.json"),
                            voice_estimates=archived_estimates() if view=="broadcaster" else {},
                            research_available=(ROOT/"models/research.json").exists(),
                            research=records("models/research.json") if view=="research" else None)
@@ -225,8 +266,9 @@ def terrain():
 
 @app.get("/explanation/<name>")
 def explanation(name):
-    allowed = {Path(r["overlay"]).name:r["overlay"] for r in
-               (records("models/research.json") or {}).get("resnet",{}).get("examples",[])}
+    examples=(records("models/research.json") or {}).get("resnet",{}).get("examples",[])
+    examples=examples+(records("models/expanded_resnet.json") or {}).get("examples",[])
+    allowed={Path(r["overlay"]).name:r["overlay"] for r in examples}
     if name not in allowed:
         abort(404)
     return send_file(ROOT/allowed[name],max_age=86400)
@@ -234,8 +276,7 @@ def explanation(name):
 
 @lru_cache(maxsize=1)
 def known_images():
-    rows = all_samples() + [dict(r,image="training/incyde/"+r["image"])
-                                      for r in records("training/incyde/manifest.json")]
+    rows = all_samples() + historical_frames()
     return {hashlib.sha256((ROOT/r["image"]).read_bytes()).digest():r for r in rows}
 
 
@@ -293,7 +334,7 @@ def api_analyze():
         batch.sort(key=lambda entry: (entry[2]["storm"], entry[2]["time"]))
 
     engine = request.args.get("engine","baseline")
-    if engine not in {"baseline","transition"}:
+    if engine not in {"baseline","transition","hybrid"}:
         return jsonify(error="Unknown classifier."),400
     if engine=="transition" and not (ROOT/"models/research.json").exists():
         return jsonify(error="Research model unavailable."),503
@@ -342,6 +383,17 @@ def api_analyze():
             )
 
     return jsonify(results=results, summaries=summaries,engine=engine)
+
+
+@app.get("/dataset-metadata.csv")
+def dataset_metadata():
+    rows=[r for series in catalog()[0].values() for r in series]
+    output=io.StringIO()
+    writer=csv.DictWriter(output,fieldnames=sorted(set().union(*(r.keys() for r in rows))))
+    writer.writeheader()
+    writer.writerows(rows)
+    return Response(output.getvalue(),mimetype="text/csv",headers={
+        "Content-Disposition":"attachment; filename=cyclone-atlas-metadata.csv"})
 
 
 @app.get("/recent-evaluation.json")

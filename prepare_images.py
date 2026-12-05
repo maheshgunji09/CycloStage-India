@@ -1,4 +1,5 @@
 """Fetch timestamp-matched INCYDE frames using byte ranges from the published ZIP."""
+import argparse
 import io
 import json
 import os
@@ -29,12 +30,20 @@ def replace_bytes(path, payload):
 
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--hudhud",action="store_true",help="Build the separate Hudhud research manifest")
+    parser.add_argument("--historical",action="store_true",help="Build additional isolated historical storm frames")
+    args=parser.parse_args()
+    extended=args.hudhud
+    historical=args.historical
     archive = zipfile.ZipFile(Remote())
-    folder = ROOT / "training" / "incyde"
+    folder = ROOT / "training" / ("historical" if historical else "hudhud" if extended else "incyde")
     folder.mkdir(parents=True, exist_ok=True)
     jobs = []
-    for row in json.loads((ROOT / "tracks.json").read_text()):
-        if row["storm"] not in {"Fani", "Tauktae", "Yaas", "Nivar"} or row.get("quality_note"):
+    for row in json.loads((ROOT / ("datasets/historical_tracks.json" if historical else "datasets/hudhud_track.json" if extended else "tracks.json")).read_text()):
+        if historical and not row["unique_storm_at_time"]:
+            continue
+        if not historical and row["storm"] not in ({"Hudhud"} if extended else {"Fani", "Tauktae", "Yaas", "Nivar"}) or row.get("quality_note"):
             continue
         stamp = datetime.fromisoformat(row["time"].replace("Z","+00:00"))
         name = stamp.strftime("%d%b%Y_%H%M_1.jpg").upper().replace(".JPG",".jpg")

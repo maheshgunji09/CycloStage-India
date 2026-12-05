@@ -2,6 +2,14 @@
 
 Cyclone Atlas is a historical Indian cyclone dashboard with a Flask web application and an offline presentation export. CycloStage-India is its experimental image-stage research engine.
 
+## December 2026 research release
+
+The archive contains 768 track observations across 18 cyclones and 431 matched images. The expanded image study assigns 247 frames to training, 66 to validation and 40 to historical testing. Another 74 frames from three 2026 storms form the external cohort. Four Amphan images are reserved for presentation.
+
+Open **AI research laboratory** to compare the classification objectives and select a confusion-matrix cell to inspect its images. Open **Intensity forecast** to compare persistence, ridge regression and a time-delay neural network at six, twelve and twenty-four hours. Dataset Explorer exports observation metadata, including provenance and storm assignments.
+
+See the [source inventory and import workflow](DATASET_SOURCES.md), [model evaluation and reproduction instructions](MODEL_EVALUATION.md) and [problem statement compliance report](PROBLEM_STATEMENT_COMPLIANCE.md). Earlier experiment summaries below describe their original datasets and splits.
+
 ## Run the dashboard
 
 From the project directory using Python 3.11:
