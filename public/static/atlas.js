@@ -46,27 +46,6 @@ if(view==="broadcaster"){
  $("speak").onclick=()=>{const lang=$("language").value,voice=speech?.getVoices().find(v=>v.lang.toLowerCase().startsWith(lang.slice(0,2)));if(!voice){$("status").textContent="Install a system voice for this language to enable narration. The transcript is available above.";return}speech.cancel();const u=new SpeechSynthesisUtterance($("script").textContent);u.voice=voice;u.lang=lang;u.onerror=()=>{$("status").textContent="Voice playback was interrupted."};speech.speak(u)};
  $("stop").onclick=()=>speech?.cancel();window.addEventListener("pagehide",()=>speech?.cancel());
 }
-if(view==="comparison"){
- const hour=$("compare-hour");
- const age=(r,name)=>(Date.parse(r.scan_start)-Date.parse(groups[name][0].time))/3600000;
- function compareScans(){
-   $("elapsed").textContent=hour.value+" h";
-   $("scan-comparison").innerHTML=recent.map(({name})=>{
-     const frames=groups[name].filter(r=>r.image && age(r,name)<=Number(hour.value)),r=frames.at(-1);
-     return '<article class="card"><h3>'+esc(name)+'</h3>'+(r?'<img loading="lazy" width="96" height="96" src="/frame/'+encodeURI(r.image)+'" alt="Infrared scan"><p>Latest available scan · '+esc(ist(r.scan_start))+'</p><p>Bulletin stage · '+esc(stages[r.stage]||r.stage)+'</p>':'<p>No scan yet at this lifecycle hour.</p>')+'</article>';
-   }).join("");
- }
- hour.max=Math.ceil(Math.max(...recent.flatMap(({name})=>groups[name].filter(r=>r.image).map(r=>age(r,name)))));
- hour.value=Math.round(Number(hour.max)/2);hour.oninput=compareScans;compareScans();
- function chart(field,title){const value=r=>field==="wind_upper"?(r.wind_max_kmh??(r.wind!=null?r.wind*1.852:null)):r[field];
- const series=[$("storm").value,$("other").value].map(name=>groups[name].filter(r=>value(r)!=null).map(r=>({x:(Date.parse(r.time)-Date.parse(groups[name][0].time))/3600000,y:value(r)})));
- const pts=series.flat(),maxX=Math.max(1,...pts.map(p=>p.x)),lo=Math.min(...pts.map(p=>p.y)),hi=Math.max(lo+1,...pts.map(p=>p.y)),x=t=>55+t/maxX*600,y=v=>175-(v-lo)/(hi-lo)*145;
- if(!pts.length)return "<section class=card><h2>"+title+"</h2><p>No scalar observations available.</p></section>";
- const lines=series.map((s,i)=>`<polyline fill="none" stroke="${i?"#ffa970":"#66e5e0"}" stroke-width="3" points="${s.map(p=>x(p.x)+","+y(p.y)).join(" ")}"/>`).join("");
- return `<section class="card"><h2>${title}</h2><p><span style="color:#66e5e0">${esc($("storm").value)}</span> · <span style="color:#ffa970">${esc($("other").value)}</span></p><svg class="chart" role="img" aria-label="${title} by hours since first recorded position" viewBox="0 0 690 215"><g fill="#adbfce" font-size="14">${[lo,(lo+hi)/2,hi].map(v=>`<path d="M55 ${y(v)} H655" stroke="#314252"/><text x="4" y="${y(v)+4}">${v}</text>`).join("")}<text x="55" y="204">0 h</text><text x="510" y="204">${maxX} h since first record</text></g>${lines}</svg></section>`}
- function draw(){if($("storm").value===$("other").value){$("charts").textContent="Choose two different cyclones.";return}$("charts").innerHTML=([$("storm").value,$("other").value].some(name=>recent.some(r=>r.name===name))?chart("wind_upper","Sustained wind (km/h, upper limit for ranges)"):chart("wind","Sustained wind (kt)"))+chart("pressure","Central pressure (hPa)")}
- $("storm").onchange=$("other").onchange=draw;draw();
-}
 if(view==="transitions"){
  function draw(){let list=rows(),changes=[];list.slice(1).forEach((r,i)=>{let prev=list[i];if(prev.stage!==r.stage)changes.push([ist(prev.time),ist(r.time),esc(stages[prev.stage]||prev.stage)+" → "+esc(stages[r.stage]||r.stage),r.wind==null||prev.wind==null?"—":String(r.wind-prev.wind)])});
  $("transitions").innerHTML=table(["From (IST)","To (IST)","IMD stages","Wind change (kt)"],changes)}
@@ -86,27 +65,6 @@ function seriesChart(series, labels, times){
  const y=v=>height-18-(v-lo)*112/span;
  return '<svg viewBox="0 0 640 160" class="chart" role="img" aria-label="'+esc(labels.join(' and '))+'">'+series.map((s,k)=>'<polyline fill="none" stroke="'+['#69e6e0','#ffa970'][k]+'" stroke-width="2" points="'+s.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>').join('')+'</svg><small>'+esc(labels[0])+' (cyan) · '+esc(labels[1])+' (orange) · horizontal axis UTC</small>';
 }
-if(view==="research" && $("study-data")){
- const data=JSON.parse($("study-data").textContent);
- function timeline(){
-   const rows=data[$("cohort").value].rows.filter(r=>r.storm===$("study-storm").value).sort((a,b)=>a.time.localeCompare(b.time));
-   const codes=["D","DD","CS","SCS","VSCS","ESCS","SuCS"];
-   const m=data[$("cohort").value].per_storm[$("study-storm").value];
-   $("storm-score").textContent=m.count+" images · accuracy "+(100*m.accuracy).toFixed(1)+"% · macro F1 "+m.macro_f1.toFixed(3);
-   $("stage-timeline").innerHTML=seriesChart([rows.map(r=>codes.indexOf(r.stage)),rows.map(r=>codes.indexOf(r.predicted))],["IMD","Hybrid"],rows.map(r=>Date.parse(r.time)))+table(["Observation (IST)","IMD","Hybrid","Score"],rows.map(r=>[ist(r.time),esc(stages[r.stage]||r.stage),esc(stages[r.predicted]||r.predicted),r.score.toFixed(3)]));
- }
- function draw(){
-   const e=data[$("cohort").value],m=e.overall,codes=m.per_class.map(r=>r.stage);
-   $("study-summary").textContent='Weighted F1 '+m.weighted_f1.toFixed(3)+' · within one stage '+(100*m.within_one).toFixed(1)+'% · '+m.neighbouring+' adjacent errors · '+m.distant+' distant errors. '+['transition','stable'].map(k=>k+' window accuracy '+(e[k]?(100*e[k].accuracy).toFixed(1)+'% · macro F1 '+e[k].macro_f1.toFixed(3)+' (n='+e[k].count+')':'unavailable')).join(' · ');
-   $("stage-metrics").innerHTML=table(["Stage","Precision","Recall","F1","Support"],m.per_class.map(r=>[esc(stages[r.stage]||r.stage),r.precision.toFixed(2),r.recall.toFixed(2),r.f1.toFixed(2),r.support]));
-   $("matrix").innerHTML=table(["IMD / model",...codes.map(s=>stages[s]||s)],m.confusion.map((row,i)=>[esc(stages[codes[i]]||codes[i]),...row.map((n,j)=>'<button data-i="'+i+'" data-j="'+j+'" title="Inspect '+esc(stages[codes[i]]||codes[i])+' predicted as '+esc(stages[codes[j]]||codes[j])+'" '+(n?'':'disabled')+'>'+n+'</button>')]));
-   $("mistakes").replaceChildren();
-   $("matrix").onclick=event=>{const b=event.target.closest('button');if(!b)return;
-     $("mistakes").innerHTML=e.rows.filter(r=>r.stage===codes[b.dataset.i]&&r.predicted===codes[b.dataset.j]).map(r=>'<article><img loading="lazy" src="/thumbnail/'+encodeURI(r.image)+'" alt="Matched infrared image"><p>'+esc(r.storm)+' · '+ist(r.time)+'<br>'+esc(stages[r.stage]||r.stage)+' → '+esc(stages[r.predicted]||r.predicted)+' · distance '+r.distance+' · score '+r.score.toFixed(3)+'</p></article>').join('');};
-   $("study-storm").replaceChildren(...Object.keys(e.per_storm).map(n=>new Option(n,n)));timeline();
- }
- $("cohort").onchange=draw;$("study-storm").onchange=timeline;draw();
-}
 if(view==="forecast"){
  const data=JSON.parse($("forecast-data").textContent);
  function show(){
@@ -118,4 +76,12 @@ if(view==="forecast"){
  }
  function horizon(){const r=data[$("horizon").value];$("forecast-model").replaceChildren(...Object.keys(r.models).map(n=>new Option(n,n)));$("forecast-model").value=r.selected;$("forecast-storm").replaceChildren(...[...new Set(r.models.Persistence.issued.map(p=>p.storm))].map(n=>new Option(n,n)));show()}
  $("horizon").onchange=horizon;$("forecast-model").onchange=$("forecast-storm").onchange=show;horizon();
+}
+
+for(const card of document.querySelectorAll(".card,.sidecard")){
+ card.addEventListener("pointermove",e=>{
+  const r=card.getBoundingClientRect();
+  card.style.setProperty("--gx",((e.clientX-r.left)/r.width*100).toFixed(1)+"%");
+  card.style.setProperty("--gy",((e.clientY-r.top)/r.height*100).toFixed(1)+"%");
+ });
 }

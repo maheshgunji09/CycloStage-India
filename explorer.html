@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cyclone Atlas · Track explorer</title>
 <style>
-:root{color-scheme:dark;--ink:#eef8fb;--muted:#b3cbd5;--cyan:#68e0eb;--line:#94ced333;--glass:#091a26ed}
+:root{color-scheme:dark;--ink:#f0f8fc;--muted:#b3cbd5;--cyan:#74ece7;--line:rgba(255,255,255,.16);--glass:linear-gradient(150deg,rgba(255,255,255,.11),rgba(13,34,52,.62) 48%,rgba(6,18,30,.76))}
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#08131e;color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
 main{position:relative;height:100vh;height:100dvh;min-height:240px;isolation:isolate;overflow:hidden;background:#122b37}
 #map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#map:active{cursor:grabbing}
-button,select,input,a{font:inherit}button,select{color:var(--ink);background:#122835;border:1px solid var(--line);border-radius:8px}
+button,select,input,a{font:inherit}button,select{color:var(--ink);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(16,38,56,.68));border:1px solid var(--line);border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}select option{background:#0b1f30;color:var(--ink)}
 button{cursor:pointer;transition:background .12s,color .12s}button:hover,select:hover{background:#20404d}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
-.glass{background:var(--glass);border:1px solid var(--line);box-shadow:0 6px 22px #01080f50;border-radius:12px}
+.glass{background:var(--glass);backdrop-filter:blur(24px) saturate(185%);-webkit-backdrop-filter:blur(24px) saturate(185%);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(116,236,231,.12),0 18px 38px -10px rgba(1,8,16,.62);border-radius:20px}
 #drawer{position:absolute;top:12px;left:12px;width:min(340px,calc(100% - 76px));max-height:calc(100% - 104px);overflow:auto;scrollbar-width:thin}
 #drawer-toggle{border:0;border-radius:12px;display:flex;gap:8px;align-items:center;width:100%;padding:12px 16px;background:transparent;text-align:left;font-size:16px;font-weight:650}
 #drawer-toggle span:first-child{display:grid;place-items:center;width:26px;height:26px;background:#173745;border-radius:7px;color:var(--cyan)}
@@ -25,7 +25,7 @@ select{width:100%;padding:6px;margin:4px 0 8px}#system{font-size:16px}
 #timeline{position:absolute;bottom:41px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:8px 12px;display:flex;align-items:center;gap:10px}
 #timeline button{padding:6px 9px}#play{min-width:48px;color:var(--cyan);font-weight:650}#when{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #seek{width:clamp(76px,13vw,245px);accent-color:var(--cyan)}#speed{width:auto;margin:0;font-size:14px}.smallbtn{font-size:13px}
-footer{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:5px 12px;background:#081521e8;font-size:12px;color:var(--muted)}
+footer{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:5px 12px;background:rgba(7,19,31,.72);backdrop-filter:blur(18px) saturate(165%);-webkit-backdrop-filter:blur(18px) saturate(165%);border-top:1px solid rgba(255,255,255,.1);font-size:12px;color:var(--muted)}
 #legend{display:flex;gap:9px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0}.key{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.key i{width:8px;height:8px;border-radius:50%}
 #credits{white-space:nowrap}#notice{position:absolute;right:12px;top:164px;max-width:200px;padding:6px 10px;border-radius:7px;background:#102837}
 @media(max-width:760px){footer{flex-wrap:wrap;gap:3px}#legend{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}#timeline{bottom:54px;gap:5px}#credits{font-size:11px}#drawer{max-height:calc(100% - 126px)}}

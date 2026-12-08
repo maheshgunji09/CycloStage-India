@@ -129,10 +129,8 @@ VIEWS = {
 
     "broadcaster": ("Weather broadcaster", "Listen to a historical weather briefing"),
     "time": ("Cyclone time machine", "Replay a historical observation"),
-    "comparison": ("Cyclone comparison", "Compare recorded storm evolution"),
     "transitions": ("Transition analysis", "Follow changes between recorded stages"),
     "forecast": ("Intensity forecast","Compare historical wind forecasts with observations"),
-    "research": ("AI research laboratory", "Inspect experiments and model limitations"),
     "dataset": ("Dataset explorer", "Browse sourced observations and matched images"),
     "presentation": ("Presentation mode", "Present the archive offline or full screen"),
 }
@@ -196,12 +194,9 @@ def index():
         storm = next(iter(groups))
     samples = sample_collection(storm)
     return render_template("atlas.html", view=view, views=VIEWS, groups=groups, frames=frames,
-                           recent=records("datasets/recent.json"), external=records("datasets/evaluation.json") if view=="research" else None, storm=storm, stages=STAGES, samples=samples, local_time=local_time,
-                           resnet_study=records("models/expanded_resnet.json") if view=="research" else None,study=records("models/study.json") if view=="research" else None,
-                           forecasts=records("models/forecast_study.json") if view=="forecast" else None,baseline=model.read_metrics(), change=records("models/change.json"),
-                           voice_estimates=archived_estimates() if view=="broadcaster" else {},
-                           research_available=(ROOT/"models/research.json").exists(),
-                           research=records("models/research.json") if view=="research" else None)
+                           recent=records("datasets/recent.json"), storm=storm, stages=STAGES, samples=samples, local_time=local_time,
+                           forecasts=records("models/forecast_study.json") if view=="forecast" else None,
+                           voice_estimates=archived_estimates() if view=="broadcaster" else {})
 
 
 @app.get("/frame/<path:name>")
@@ -233,16 +228,6 @@ def terrain():
     return send_file(ROOT/"india-terrain.jpg",max_age=86400)
 
 
-@app.get("/explanation/<name>")
-def explanation(name):
-    examples=(records("models/research.json") or {}).get("resnet",{}).get("examples",[])
-    examples=examples+(records("models/expanded_resnet.json") or {}).get("examples",[])
-    allowed={Path(r["overlay"]).name:r["overlay"] for r in examples}
-    if name not in allowed:
-        abort(404)
-    return send_file(ROOT/allowed[name],max_age=86400)
-
-
 @app.get("/presentation/download")
 def offline_deck():
     samples = sample_collection(request.args.get("storm"))[:4]
@@ -269,11 +254,6 @@ def dataset_metadata():
     writer.writerows(rows)
     return Response(output.getvalue(),mimetype="text/csv",headers={
         "Content-Disposition":"attachment; filename=cyclone-atlas-metadata.csv"})
-
-
-@app.get("/recent-evaluation.json")
-def external_evaluation():
-    return send_file(ROOT/"datasets/evaluation.json",conditional=True)
 
 
 @app.route("/api/health")

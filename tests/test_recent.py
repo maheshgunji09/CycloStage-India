@@ -11,8 +11,7 @@ import model
 class RecentArchiveTests(unittest.TestCase):
     def test_external_matches_artifact_and_presentation(self):
         client=app.app.test_client()
-        with client.get("/recent-evaluation.json") as response:
-            external=response.get_json()["models"]["Image baseline"]
+        external=app.records("datasets/evaluation.json")["models"]["Image baseline"]
         labels={r["image"]:r["prediction"] for r in external["predictions"]}
         recent=app.records("datasets/recent.json")
         self.assertEqual(external["combined"]["count"],sum(i["images"] for i in recent))

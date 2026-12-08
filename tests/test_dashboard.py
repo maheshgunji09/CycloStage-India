@@ -12,9 +12,12 @@ class DashboardTest(unittest.TestCase):
         self.client = app.app.test_client()
 
     def test_all_views_and_shared_assets(self):
-        self.assertNotIn("analysis",app.VIEWS)
-        self.assertEqual(self.client.get("/?view=analysis").status_code,404)
+        for removed in ("analysis","comparison","research"):
+            self.assertNotIn(removed,app.VIEWS)
+            self.assertEqual(self.client.get("/?view="+removed).status_code,404)
         self.assertEqual(self.client.post("/api/analyze",json={"sample_indices":[0]}).status_code,404)
+        self.assertEqual(self.client.get("/recent-evaluation.json").status_code,404)
+        self.assertEqual(self.client.get("/explanation/study-Yaas.jpg").status_code,404)
         for view in app.VIEWS:
             with self.subTest(view=view):
                 r = self.client.get("/?view="+view)
