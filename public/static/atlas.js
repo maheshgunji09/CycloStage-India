@@ -50,8 +50,8 @@ if(view==="analysis"){
     try{
       const res=await fetch("/api/analyze?engine="+engine,options),data=await res.json();if(!res.ok)throw Error(data.error||"Inference failed.");
       latest={engine,results:data.results.map(({preview,...r})=>r),summaries:data.summaries};
-      $("results").innerHTML=data.results.map(r=>`<article class="sampleResult"><img alt="Submitted observation" src="${esc(r.preview)}"><h3>${esc(r.record?.storm||r.name)}</h3><p>${esc(r.record?.local_time||"Unmatched upload")}</p><p>Recorded · ${esc(r.record?.stage_label||"Unavailable")}<br>Model · <b>${esc(r.prediction_label||"Unavailable")}</b></p>${engine==="transition" ? "<small>"+(r.used_transition?"Previous frame used":"Image-only estimate")+"</small>" : ""}${Object.entries(r.probabilities).sort((a,b)=>b[1]-a[1]).map(([s,p])=>`<div class="bar" title="${esc(stages[s])}: model probability"><span>${esc(s)}</span><meter min="0" max="1" value="${p}"></meter><span>${(p*100).toFixed(1)}%</span></div>`).join("")}${r.record?`<p>${r.record.correct==null?"Unscored":r.record.correct?"Correct classification":"Stage mismatch"} · ordinal error ${esc(r.record.ordinal_error)}<br>${r.record.scan_start?"Satellite scan · "+esc(ist(r.record.scan_start))+"<br>":""}<br>IMD wind ${r.record.wind!=null?esc(r.record.wind)+" kt":r.record.wind_range_kmh?.[0]?r.record.wind_range_kmh.join("–")+" km/h":"unavailable"} · ${esc(r.record.lat)}°N, ${esc(r.record.lon)}°E</p><a href="${esc(r.record.source)}" target="_blank" rel="noopener">Source record</a>`:""}</article>`).join("");
-      $("report").hidden=false;status.textContent=[...data.summaries,"Super cyclonic storm has no training examples. Amphan’s enhanced-colour panels differ from the infrared training imagery."].join(" ");
+      $("results").innerHTML=data.results.map(r=>`<article class="sampleResult"><img alt="Submitted observation" src="${esc(r.preview)}"><h3>${esc(r.record?.storm||r.name)}</h3><p>${esc(r.record?.local_time||"Unmatched upload")}</p><p>Recorded · ${esc(r.record?.stage_label||"Unavailable")}<br>Model · <b>${esc(r.prediction_label||"Unavailable")}</b></p>${engine==="transition" ? "<small>"+(r.used_transition?"Previous frame used":"Image-only estimate")+"</small>" : ""}${Object.entries(r.probabilities).sort((a,b)=>b[1]-a[1]).map(([s,p])=>`<div class="bar" title="${esc(stages[s]||s)}: model probability"><span>${esc(stages[s]||s)}</span><meter min="0" max="1" value="${p}"></meter><span>${(p*100).toFixed(1)}%</span></div>`).join("")}${r.record?`<p>${r.record.correct==null?"Unscored":r.record.correct?"Correct classification":"Stage mismatch"} · ordinal error ${esc(r.record.ordinal_error)}<br>${r.record.scan_start?"Satellite scan · "+esc(ist(r.record.scan_start))+"<br>":""}<br>IMD wind ${r.record.wind!=null?esc(r.record.wind)+" kt":r.record.wind_range_kmh?.[0]?r.record.wind_range_kmh.join("–")+" km/h":"unavailable"} · ${esc(r.record.lat)}°N, ${esc(r.record.lon)}°E</p><a href="${esc(r.record.source)}" target="_blank" rel="noopener">Source record</a>`:""}</article>`).join("");
+      $("report").hidden=false;status.textContent=[...data.summaries,"Super Cyclonic Storm has no training examples. Amphan’s enhanced-colour panels differ from the infrared training imagery."].join(" ");
     }catch(e){status.textContent=e.message+" Try again with a smaller batch."}finally{Array.from(form.elements).forEach(el=>el.disabled=false)}
   };
   $("report").onclick=()=>download("cyclone-analysis.json",JSON.stringify(latest,null,2),"application/json");
@@ -80,7 +80,7 @@ if(view==="comparison"){
    $("elapsed").textContent=hour.value+" h";
    $("scan-comparison").innerHTML=recent.map(({name})=>{
      const frames=groups[name].filter(r=>r.image && age(r,name)<=Number(hour.value)),r=frames.at(-1);
-     return '<article class="card"><h3>'+esc(name)+'</h3>'+(r?'<img loading="lazy" width="96" height="96" src="/frame/'+encodeURI(r.image)+'" alt="Infrared scan"><p>Latest available scan · '+esc(ist(r.scan_start))+'</p><p>Bulletin stage · '+esc(r.stage)+'</p>':'<p>No scan yet at this lifecycle hour.</p>')+'</article>';
+     return '<article class="card"><h3>'+esc(name)+'</h3>'+(r?'<img loading="lazy" width="96" height="96" src="/frame/'+encodeURI(r.image)+'" alt="Infrared scan"><p>Latest available scan · '+esc(ist(r.scan_start))+'</p><p>Bulletin stage · '+esc(stages[r.stage]||r.stage)+'</p>':'<p>No scan yet at this lifecycle hour.</p>')+'</article>';
    }).join("");
  }
  hour.max=Math.ceil(Math.max(...recent.flatMap(({name})=>groups[name].filter(r=>r.image).map(r=>age(r,name)))));
@@ -95,16 +95,16 @@ if(view==="comparison"){
  $("storm").onchange=$("other").onchange=draw;draw();
 }
 if(view==="transitions"){
- function draw(){let list=rows(),changes=[];list.slice(1).forEach((r,i)=>{let prev=list[i];if(prev.stage!==r.stage)changes.push([ist(prev.time),ist(r.time),esc(prev.stage)+" → "+esc(r.stage),r.wind==null||prev.wind==null?"—":String(r.wind-prev.wind)])});
+ function draw(){let list=rows(),changes=[];list.slice(1).forEach((r,i)=>{let prev=list[i];if(prev.stage!==r.stage)changes.push([ist(prev.time),ist(r.time),esc(stages[prev.stage]||prev.stage)+" → "+esc(stages[r.stage]||r.stage),r.wind==null||prev.wind==null?"—":String(r.wind-prev.wind)])});
  $("transitions").innerHTML=table(["From (IST)","To (IST)","IMD stages","Wind change (kt)"],changes)}
  function sim(){const wind=+$("sim").value,thresholds=[17,28,34,48,64,90,120],k=thresholds.filter(x=>wind>=x).length;const code=["D","DD","CS","SCS","VSCS","ESCS","SuCS"][k-1];$("simvalue").textContent=wind+" kt · "+(code?stages[code]:"Low pressure area")}
  $("sim").oninput=sim;$("storm").onchange=draw;draw();sim();
 }
 if(view==="dataset"){
  const filtered=()=>rows().filter(r=>(!$("stage").value||r.stage===$("stage").value)&&(!$("matched").checked||r.image));
- function draw(){const records=filtered();$("count").textContent=records.length+" observations · "+(records[0]?.partition||"—")+" partition · "+records.filter(r=>!r.image).length+" missing images · "+records.filter(r=>r.pressure==null).length+" missing pressures · "+Object.keys(stages).map(s=>s+" "+records.filter(r=>r.stage===s).length).join(" / ");$("records").innerHTML=table(["Time (IST)","Stage","Wind (kt unless indicated)","Pressure (hPa)","Position","Frame","Provenance"],records.map(r=>[ist(r.time),esc(r.stage)+(r.quality_note?" · "+esc(r.quality_note):""),r.wind!=null?esc(r.wind):r.wind_min_kmh?r.wind_min_kmh+"–"+r.wind_max_kmh+" km/h":"—",esc(r.pressure),esc(r.lat)+"°N, "+esc(r.lon)+"°E",r.image?`<a target="_blank" href="/frame/${encodeURI(r.image)}"><img loading="lazy" width="66" height="66" alt="Satellite observation" src="/thumbnail/${encodeURI(r.image)}"></a>`:"—",`<a href="${esc(r.source)}" target="_blank" rel="noopener">IMD</a>`]))}
+ function draw(){const records=filtered();$("count").textContent=records.length+" observations · "+(records[0]?.partition||"—")+" partition · "+records.filter(r=>!r.image).length+" missing images · "+records.filter(r=>r.pressure==null).length+" missing pressures · "+Object.keys(stages).map(s=>(stages[s]||s)+" "+records.filter(r=>r.stage===s).length).join(" / ");$("records").innerHTML=table(["Time (IST)","Stage","Wind (kt unless indicated)","Pressure (hPa)","Position","Frame","Provenance"],records.map(r=>[ist(r.time),esc(stages[r.stage]||r.stage)+(r.quality_note?" · "+esc(r.quality_note):""),r.wind!=null?esc(r.wind):r.wind_min_kmh?r.wind_min_kmh+"–"+r.wind_max_kmh+" km/h":"—",esc(r.pressure),esc(r.lat)+"°N, "+esc(r.lon)+"°E",r.image?`<a target="_blank" href="/frame/${encodeURI(r.image)}"><img loading="lazy" width="66" height="66" alt="Satellite observation" src="/thumbnail/${encodeURI(r.image)}"></a>`:"—",`<a href="${esc(r.source)}" target="_blank" rel="noopener">IMD</a>`]))}
  [$("storm"),$("stage"),$("matched")].forEach(el=>el.onchange=draw);draw();
- $("csv").onclick=()=>{const keys=[...new Set(rows().flatMap(Object.keys))];download("cyclone-observations.csv",[keys.join(","),...filtered().map(r=>keys.map(k=>'"'+String(r[k]??"").replaceAll('"','""')+'"').join(","))].join("\r\n"),"text/csv")};
+ $("csv").onclick=()=>{const keys=[...new Set(rows().flatMap(Object.keys))];const formatCsv=(k,v)=>(k==="stage"||k==="previous_stage")&&v?(stages[v]||v):v;download("cyclone-observations.csv",[keys.join(","),...filtered().map(r=>keys.map(k=>'"'+String(formatCsv(k,r[k])??"").replaceAll('"','""')+'"').join(","))].join("\r\n"),"text/csv")};
 }
 
 function seriesChart(series, labels, times){
@@ -120,16 +120,16 @@ if(view==="research" && $("study-data")){
    const codes=["D","DD","CS","SCS","VSCS","ESCS","SuCS"];
    const m=data[$("cohort").value].per_storm[$("study-storm").value];
    $("storm-score").textContent=m.count+" images · accuracy "+(100*m.accuracy).toFixed(1)+"% · macro F1 "+m.macro_f1.toFixed(3);
-   $("stage-timeline").innerHTML=seriesChart([rows.map(r=>codes.indexOf(r.stage)),rows.map(r=>codes.indexOf(r.predicted))],["IMD","Hybrid"],rows.map(r=>Date.parse(r.time)))+table(["Observation (IST)","IMD","Hybrid","Score"],rows.map(r=>[ist(r.time),r.stage,r.predicted,r.score.toFixed(3)]));
+   $("stage-timeline").innerHTML=seriesChart([rows.map(r=>codes.indexOf(r.stage)),rows.map(r=>codes.indexOf(r.predicted))],["IMD","Hybrid"],rows.map(r=>Date.parse(r.time)))+table(["Observation (IST)","IMD","Hybrid","Score"],rows.map(r=>[ist(r.time),esc(stages[r.stage]||r.stage),esc(stages[r.predicted]||r.predicted),r.score.toFixed(3)]));
  }
  function draw(){
    const e=data[$("cohort").value],m=e.overall,codes=m.per_class.map(r=>r.stage);
    $("study-summary").textContent='Weighted F1 '+m.weighted_f1.toFixed(3)+' · within one stage '+(100*m.within_one).toFixed(1)+'% · '+m.neighbouring+' adjacent errors · '+m.distant+' distant errors. '+['transition','stable'].map(k=>k+' window accuracy '+(e[k]?(100*e[k].accuracy).toFixed(1)+'% · macro F1 '+e[k].macro_f1.toFixed(3)+' (n='+e[k].count+')':'unavailable')).join(' · ');
-   $("stage-metrics").innerHTML=table(["Stage","Precision","Recall","F1","Support"],m.per_class.map(r=>[r.stage,r.precision.toFixed(2),r.recall.toFixed(2),r.f1.toFixed(2),r.support]));
-   $("matrix").innerHTML=table(["IMD / model",...codes],m.confusion.map((row,i)=>[codes[i],...row.map((n,j)=>'<button data-i="'+i+'" data-j="'+j+'" title="Inspect '+codes[i]+' predicted as '+codes[j]+'" '+(n?'':'disabled')+'>'+n+'</button>')]));
+   $("stage-metrics").innerHTML=table(["Stage","Precision","Recall","F1","Support"],m.per_class.map(r=>[esc(stages[r.stage]||r.stage),r.precision.toFixed(2),r.recall.toFixed(2),r.f1.toFixed(2),r.support]));
+   $("matrix").innerHTML=table(["IMD / model",...codes.map(s=>stages[s]||s)],m.confusion.map((row,i)=>[esc(stages[codes[i]]||codes[i]),...row.map((n,j)=>'<button data-i="'+i+'" data-j="'+j+'" title="Inspect '+esc(stages[codes[i]]||codes[i])+' predicted as '+esc(stages[codes[j]]||codes[j])+'" '+(n?'':'disabled')+'>'+n+'</button>')]));
    $("mistakes").replaceChildren();
    $("matrix").onclick=event=>{const b=event.target.closest('button');if(!b)return;
-     $("mistakes").innerHTML=e.rows.filter(r=>r.stage===codes[b.dataset.i]&&r.predicted===codes[b.dataset.j]).map(r=>'<article><img loading="lazy" src="/thumbnail/'+encodeURI(r.image)+'" alt="Matched infrared image"><p>'+esc(r.storm)+' · '+ist(r.time)+'<br>'+r.stage+' → '+r.predicted+' · distance '+r.distance+' · score '+r.score.toFixed(3)+'</p></article>').join('');};
+     $("mistakes").innerHTML=e.rows.filter(r=>r.stage===codes[b.dataset.i]&&r.predicted===codes[b.dataset.j]).map(r=>'<article><img loading="lazy" src="/thumbnail/'+encodeURI(r.image)+'" alt="Matched infrared image"><p>'+esc(r.storm)+' · '+ist(r.time)+'<br>'+esc(stages[r.stage]||r.stage)+' → '+esc(stages[r.predicted]||r.predicted)+' · distance '+r.distance+' · score '+r.score.toFixed(3)+'</p></article>').join('');};
    $("study-storm").replaceChildren(...Object.keys(e.per_storm).map(n=>new Option(n,n)));timeline();
  }
  $("cohort").onchange=draw;$("study-storm").onchange=timeline;draw();

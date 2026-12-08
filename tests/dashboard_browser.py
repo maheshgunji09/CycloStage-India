@@ -71,7 +71,7 @@ async def exercise(ws, origin):
     assert await js('document.querySelectorAll("#scan-comparison img").length===3')
     await open_view("transitions")
     await js('document.querySelector("#sim").value=120;document.querySelector("#sim").oninput()')
-    assert await js('document.querySelector("#simvalue").textContent.includes("Super cyclonic storm")')
+    assert await js('document.querySelector("#simvalue").textContent.includes("Super Cyclonic Storm")')
     await open_view("time")
     await js('document.querySelector("#jump").selectedIndex=2;document.querySelector("#jump").onchange()')
     assert await js('document.querySelector("#map").src.includes("time=")')

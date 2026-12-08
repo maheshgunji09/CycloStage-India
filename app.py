@@ -19,12 +19,12 @@ ROOT = Path(__file__).resolve().parent
 IST = timezone(timedelta(hours=5, minutes=30))
 STAGES = dict(
     D="Depression",
-    DD="Deep depression",
-    CS="Cyclonic storm",
-    SCS="Severe cyclonic storm",
-    VSCS="Very severe cyclonic storm",
-    ESCS="Extremely severe cyclonic storm",
-    SuCS="Super cyclonic storm",
+    DD="Deep Depression",
+    CS="Cyclonic Storm",
+    SCS="Severe Cyclonic Storm",
+    VSCS="Very Severe Cyclonic Storm",
+    ESCS="Extremely Severe Cyclonic Storm",
+    SuCS="Super Cyclonic Storm",
 )
 
 app = Flask(__name__, static_folder="public/static", static_url_path="/static")
@@ -355,7 +355,7 @@ def api_analyze():
                 lat=row.get("lat"),
                 lon=row.get("lon"),
                 wind=row.get("wind"),
-                stage_label=stage_name(row["stage"]).lower(),
+                stage_label=stage_name(row["stage"]),
                 source=row.get("source"), pressure=row.get("pressure"),
                 scan_start=row.get("scan_start"), transition=row.get("transition"),
                 wind_range_kmh=[row.get("wind_min_kmh"),row.get("wind_max_kmh")],
@@ -371,7 +371,7 @@ def api_analyze():
                 used_transition=used,
                 record=record_data,
                 prediction=prediction,
-                prediction_label=stage_name(prediction).lower() if prediction else None,
+                prediction_label=stage_name(prediction) if prediction else None,
             )
         )
 
@@ -387,7 +387,7 @@ def api_analyze():
 
 @app.get("/dataset-metadata.csv")
 def dataset_metadata():
-    rows=[r for series in catalog()[0].values() for r in series]
+    rows=[{**r,"stage":stage_name(r.get("stage")),"previous_stage":stage_name(r["previous_stage"]) if r.get("previous_stage") else r.get("previous_stage")} for series in catalog()[0].values() for r in series]
     output=io.StringIO()
     writer=csv.DictWriter(output,fieldnames=sorted(set().union(*(r.keys() for r in rows))))
     writer.writeheader()

@@ -26,9 +26,9 @@ select{width:100%;padding:6px;margin:4px 0 8px}#system{font-size:16px}
 #timeline button{padding:6px 9px}#play{min-width:48px;color:var(--cyan);font-weight:650}#when{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #seek{width:clamp(76px,13vw,245px);accent-color:var(--cyan)}#speed{width:auto;margin:0;font-size:14px}.smallbtn{font-size:13px}
 footer{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:5px 12px;background:#081521e8;font-size:12px;color:var(--muted)}
-#legend{display:flex;gap:9px;flex-wrap:wrap}.key{display:inline-flex;align-items:center;gap:4px}.key i{width:8px;height:8px;border-radius:50%}
+#legend{display:flex;gap:9px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0}.key{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.key i{width:8px;height:8px;border-radius:50%}
 #credits{white-space:nowrap}#notice{position:absolute;right:12px;top:164px;max-width:200px;padding:6px 10px;border-radius:7px;background:#102837}
-@media(max-width:760px){footer{flex-wrap:wrap;gap:3px}#timeline{bottom:54px;gap:5px}#credits{font-size:11px}#drawer{max-height:calc(100% - 126px)}}
+@media(max-width:760px){footer{flex-wrap:wrap;gap:3px}#legend{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}#timeline{bottom:54px;gap:5px}#credits{font-size:11px}#drawer{max-height:calc(100% - 126px)}}
 @media(max-width:520px){#drawer{left:7px;top:7px}#tools{top:7px;right:7px}#timeline{width:calc(100% - 14px);padding:7px;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:3px 4px}#seek{grid-column:1/-1;grid-row:2;width:100%;margin:2px 0}#when{text-align:center;font-size:12px}#drawer{max-height:calc(100% - 148px)}#legend{gap:6px}footer{padding:4px 7px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -85,7 +85,7 @@ addOptions("Regional references",regions.keys(),"Invest ");
 for (const [code,name] of Object.entries(data.stages)) {
     const item=document.createElement("span"),dot=document.createElement("i");
     item.className="key"; item.title=name; dot.style.backgroundColor=colors[code];
-    item.append(dot,document.createTextNode(code)); $("legend").append(item);
+    item.append(dot,document.createTextNode(name)); $("legend").append(item);
 }
 const scale=()=>Math.max(width/69,height/54)*zoom;
 const xy=(x,y)=>[(x-lon)*scale()+width/2,(lat-y)*scale()+height/2];
@@ -137,7 +137,7 @@ function draw(){
         ctx.strokeStyle="#fff";ctx.strokeRect(x-4,y-4,8,8);label(ctx,x+8,y,"Landfall · "+info.landfall);
         label(ctx,points[0][0]+8,points[0][1]+15,"Formation");
         const peak=viewRows.findIndex(r=>r.stage===info.peak);
-        if(peak>=0)label(ctx,points[peak][0]+8,points[peak][1]-9,"Peak recorded · "+info.peak);
+        if(peak>=0)label(ctx,points[peak][0]+8,points[peak][1]-9,"Peak recorded · "+(data.stages[info.peak]||info.peak));
     }
 }
 function paint(baseChanged=false){
