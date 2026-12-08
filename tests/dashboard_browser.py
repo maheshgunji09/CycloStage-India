@@ -45,23 +45,9 @@ async def exercise(ws, origin):
 
     await cmd("Runtime.enable")
     await cmd("Emulation.setDeviceMetricsOverride",width=1440,height=900,deviceScaleFactor=1,mobile=False)
-    await open_view("analysis")
-    start=perf_counter()
-    await js('document.querySelector(".primary").click()')
-    await wait('document.querySelectorAll(".sampleResult").length===4')
-    elapsed=perf_counter()-start
-    assert await js('document.querySelectorAll(".sampleResult meter").length===24 && !document.querySelector("#report").hidden')
-    await js('document.querySelector("#engine").value="transition";document.querySelector(".primary").click()')
-    await wait('document.querySelectorAll(".sampleResult small").length===4')
     await cmd("Page.navigate",url=origin+"/?view=overview")
     await wait('document.readyState==="complete" && performance.getEntriesByType("navigation")[0].duration>0 && document.querySelectorAll(".recent-grid article").length===3')
     print("Overview document load",await js('Math.round(performance.getEntriesByType("navigation")[0].duration)'),"ms",flush=True)
-    await js('document.querySelector(".recent-grid a[href*=analysis][href*=Akvan]").click()')
-    await wait('document.readyState==="complete" && document.querySelector("#analysis")?.onsubmit && document.querySelector("#collection")?.value==="Akvan" && document.querySelectorAll(".sample:checked").length===4')
-    recent_start=perf_counter()
-    await js('document.querySelector(".primary").click()')
-    await wait('document.querySelectorAll(".sampleResult").length===4')
-    print(f"Akvan four-image click-to-results {perf_counter()-recent_start:.3f}s.",flush=True)
     await open_view("broadcaster")
     await js('document.querySelector("#language").value="hi-IN";document.querySelector("#language").onchange()')
     assert await js('document.querySelector("#script").textContent.includes("भारतीय")')
@@ -109,7 +95,7 @@ async def exercise(ws, origin):
         await js('document.querySelector("#slide").selectedIndex=4;document.querySelector("#slide").dispatchEvent(new Event("change"))')
         assert await js('document.querySelectorAll("article")[3].hidden===false && document.querySelectorAll("article img")[3].naturalWidth>0')
     assert not errors,errors
-    print(f"PASS desktop workflows and all mobile layouts. Warm four-image click-to-results {elapsed:.3f}s.")
+    print("PASS desktop workflows and all mobile layouts.")
 
 
 if __name__=="__main__":

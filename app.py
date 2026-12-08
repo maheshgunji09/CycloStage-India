@@ -123,41 +123,10 @@ def build_explorer_html(offline=False):
     return template.replace("__DATA__", json.dumps(data).replace("<", r"\u003c"))
 
 
-def analyze_batch(batch, engine="baseline"):
-    previews, paths = [], []
-    for _, raw, _ in batch:
-        with Image.open(io.BytesIO(raw)) as image:
-            if image.width * image.height > 16_000_000:
-                raise ValueError("Select images smaller than 16 megapixels.")
-            thumbnail = ImageOps.exif_transpose(image).convert("RGB")
-            thumbnail.thumbnail((420,420))
-            buffer = io.BytesIO()
-            thumbnail.save(buffer,format="JPEG",quality=78)
-            previews.append(jpeg_uri(buffer.getvalue()))
-        paths.append(io.BytesIO(raw))
-    if engine == "hybrid":
-        from stage_study import predict
-        probs=predict(paths,records("models/hybrid.json"))
-        return [max(p,key=p.get) for p in probs],previews,probs,[False]*len(paths)
-    if engine == "transition":
-        from research import predict_sequence
-        rows = [r for _,_,r in batch]
-        times = None
-        if all(rows) and len({r["storm"] for r in rows}) == 1:
-            sequence = [r.get("scan_start") or r["time"] for r in rows]
-            if len(set(sequence)) == len(sequence):
-                times = sequence
-        output = predict_sequence(paths,times)
-        return ([r["stage"] for r in output],previews,[r["probabilities"] for r in output],
-                [r["used_transition"] for r in output])
-    probabilities = model.predict_probabilities(paths) if model.model_available() else [{} for _ in paths]
-    return [max(p,key=p.get) if p else None for p in probabilities], previews, probabilities, [False]*len(batch)
-
-
 VIEWS = {
     "overview": ("Overview", "Archive at a glance"),
     "explorer": ("Track explorer", "Explore the Indian Ocean"),
-    "analysis": ("Multi-image analysis", "Classify satellite observations"),
+
     "broadcaster": ("Weather broadcaster", "Listen to a historical weather briefing"),
     "time": ("Cyclone time machine", "Replay a historical observation"),
     "comparison": ("Cyclone comparison", "Compare recorded storm evolution"),
@@ -274,18 +243,14 @@ def explanation(name):
     return send_file(ROOT/allowed[name],max_age=86400)
 
 
-@lru_cache(maxsize=1)
-def known_images():
-    rows = all_samples() + historical_frames()
-    return {hashlib.sha256((ROOT/r["image"]).read_bytes()).digest():r for r in rows}
-
-
 @app.get("/presentation/download")
 def offline_deck():
     samples = sample_collection(request.args.get("storm"))[:4]
-    batch = [(Path(r["image"]).name,(ROOT/r["image"]).read_bytes(),r) for r in samples]
-    estimates, previews, probabilities, _ = analyze_batch(batch)
-    slides = list(zip(samples,estimates,previews,probabilities))
+    paths = [ROOT / r["image"] for r in samples]
+    previews = [make_thumbnail_uri(path, (420, 420), 78) for path in paths]
+    probabilities = model.predict_probabilities(paths) if model.model_available() else [{} for _ in paths]
+    estimates = [max(p, key=p.get) if p else None for p in probabilities]
+    slides = list(zip(samples, estimates, previews, probabilities))
     html = render_template("presentation.html",map_html=build_explorer_html(True),slides=slides,
                            stages=STAGES, local_time=local_time)
     return Response(html,mimetype="text/html",headers={"Content-Disposition":"attachment; filename=Cyclone-Atlas.html"})
@@ -293,96 +258,6 @@ def offline_deck():
 @app.route("/explorer")
 def explorer():
     return Response(build_explorer_html(), mimetype="text/html",headers={"Cache-Control":"public, max-age=300"})
-
-
-@app.route("/api/analyze", methods=["POST"])
-def api_analyze():
-    samples = records("samples.json")
-    batch = []
-
-    if request.is_json:
-        payload = request.get_json(silent=True) or {}
-        if not isinstance(payload, dict):
-            return jsonify(error="Expected an object with sample_indices."), 400
-        collection = payload.get("collection", "Amphan")
-        if collection not in ["Amphan"] + [s["name"] for s in records("datasets/recent.json")]:
-            return jsonify(error="Unknown sample collection."),400
-        samples = sample_collection(collection)
-        indices = payload.get("sample_indices", [])
-        if not isinstance(indices, list) or not indices or len(indices) > 4:
-            return jsonify(error="Select between 1 and 4 sample observations."), 400
-        for idx in indices:
-            if type(idx) is not int or idx < 0 or idx >= len(samples):
-                return jsonify(error="Invalid sample selection."), 400
-            row = samples[idx]
-            path = ROOT / row["image"]
-            batch.append((path.name, path.read_bytes(), row))
-    else:
-        files = request.files.getlist("images")
-        if not files:
-            return jsonify(error="Choose at least one image."), 400
-        if len(files) > 4:
-            return jsonify(error="Select at most four images per briefing."), 400
-        known = known_images()
-        for file in files:
-            raw = file.read()
-            if not raw:
-                return jsonify(error=f"Uploaded file '{file.filename}' is empty."), 400
-            batch.append((file.filename or "upload.jpg", raw, known.get(hashlib.sha256(raw).digest())))
-
-    if all(entry[2] for entry in batch):
-        batch.sort(key=lambda entry: (entry[2]["storm"], entry[2]["time"]))
-
-    engine = request.args.get("engine","baseline")
-    if engine not in {"baseline","transition","hybrid"}:
-        return jsonify(error="Unknown classifier."),400
-    if engine=="transition" and not (ROOT/"models/research.json").exists():
-        return jsonify(error="Research model unavailable."),503
-    try:
-        predictions, previews, probabilities, transition_flags = analyze_batch(batch,engine)
-    except (ValueError, OSError, Image.DecompressionBombError) as exc:
-        return jsonify(error=str(exc)), 400
-
-    results = []
-    paired = defaultdict(list)
-    for (name, _, row), prediction, preview, probability, used in zip(batch, predictions, previews, probabilities, transition_flags, strict=True):
-        record_data = None
-        if row:
-            paired[row["storm"]].append(row)
-            record_data = dict(
-                storm=row["storm"].title(),
-                local_time=local_time(row["time"]),
-                lat=row.get("lat"),
-                lon=row.get("lon"),
-                wind=row.get("wind"),
-                stage_label=stage_name(row["stage"]),
-                source=row.get("source"), pressure=row.get("pressure"),
-                scan_start=row.get("scan_start"), transition=row.get("transition"),
-                wind_range_kmh=[row.get("wind_min_kmh"),row.get("wind_max_kmh")],
-                correct=prediction==row.get("stage_code",row["stage"]) if prediction else None,
-                previous_stage=row.get("previous_stage"),sensor=row.get("sensor"),image_source=row.get("image_source"),
-                ordinal_error=abs(model.STAGES.index(row.get("stage_code",row["stage"]))-model.STAGES.index(prediction)) if prediction else None,
-            )
-        results.append(
-            dict(
-                name=name,
-                preview=preview,
-                probabilities=probability,
-                used_transition=used,
-                record=record_data,
-                prediction=prediction,
-                prediction_label=stage_name(prediction) if prediction else None,
-            )
-        )
-
-    summaries = []
-    for name, series in paired.items():
-        if len(series) > 1:
-            summaries.append(
-                f'Across the selected observations for {name}, the recorded stage began at {stage_name(series[0]["stage"]).lower()} and ended at {stage_name(series[-1]["stage"]).lower()}.'
-            )
-
-    return jsonify(results=results, summaries=summaries,engine=engine)
 
 
 @app.get("/dataset-metadata.csv")

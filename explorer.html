@@ -12,15 +12,15 @@ main{position:relative;height:100vh;height:100dvh;min-height:240px;isolation:iso
 button,select,input,a{font:inherit}button,select{color:var(--ink);background:#122835;border:1px solid var(--line);border-radius:8px}
 button{cursor:pointer;transition:background .12s,color .12s}button:hover,select:hover{background:#20404d}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .glass{background:var(--glass);border:1px solid var(--line);box-shadow:0 6px 22px #01080f50;border-radius:12px}
-#drawer{position:absolute;top:12px;left:12px;width:min(248px,calc(100% - 76px));max-height:calc(100% - 116px);overflow:auto;scrollbar-width:thin}
-#drawer-toggle{border:0;border-radius:12px;display:flex;gap:8px;align-items:center;width:100%;padding:10px 14px;background:transparent;text-align:left;font-weight:650}
+#drawer{position:absolute;top:12px;left:12px;width:min(340px,calc(100% - 76px));max-height:calc(100% - 104px);overflow:auto;scrollbar-width:thin}
+#drawer-toggle{border:0;border-radius:12px;display:flex;gap:8px;align-items:center;width:100%;padding:12px 16px;background:transparent;text-align:left;font-size:16px;font-weight:650}
 #drawer-toggle span:first-child{display:grid;place-items:center;width:26px;height:26px;background:#173745;border-radius:7px;color:var(--cyan)}
 #drawer-toggle .chev{margin-left:auto;color:var(--muted)}
-#controls{padding:0 14px 12px}label,.eyebrow{display:block;color:var(--muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase;font-weight:650}
+#controls{padding:0 16px 14px}label,.eyebrow{display:block;color:var(--muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase;font-weight:650}
 select{width:100%;padding:6px;margin:4px 0 8px}#system{font-size:16px}
-#record{border-top:1px solid var(--line);padding-top:10px}#status{display:block;font-size:17px;margin:3px 0}
-#location,#estimates,#frame-hint{font-size:13px;color:var(--muted)}.stats{display:flex;gap:16px;margin:8px 0}.stats strong{display:block;font-size:17px;font-weight:600}.stats small{font-size:12px;color:var(--muted)}
-#frame{max-height:85px;max-width:100%;border-radius:4px;display:block;margin:7px 0 2px}#source{color:var(--cyan);display:inline-block;font-size:13px;margin-top:6px}
+#record{border-top:1px solid var(--line);padding-top:12px}#status{display:block;font-size:20px;margin:4px 0}
+#location,#estimates,#frame-hint{font-size:14px;color:var(--muted)}.stats{display:flex;gap:18px;margin:10px 0}.stats strong{display:block;font-size:20px;font-weight:600}.stats small{font-size:13px;color:var(--muted)}
+#frame{max-height:130px;max-width:100%;border-radius:6px;display:block;margin:8px 0 4px}#wind-series{width:100%;height:auto;display:block;margin-top:6px}#source{color:var(--cyan);display:inline-block;font-size:14px;margin-top:8px}
 #tools{position:absolute;right:12px;top:12px;display:grid;gap:4px;padding:4px}#tools button{width:36px;height:36px;font-size:21px;border:0;background:transparent}#tools button:hover{background:#21414e}
 #timeline{position:absolute;bottom:41px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:8px 12px;display:flex;align-items:center;gap:10px}
 #timeline button{padding:6px 9px}#play{min-width:48px;color:var(--cyan);font-weight:650}#when{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -43,7 +43,7 @@ footer{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:sp
 <label for="layer">Base layer</label><select id="layer" title="Switch between NASA composite terrain and offline coastlines"><option value="terrain">Satellite terrain</option><option value="coast">Coastlines</option></select>
 <div id="record"><span class="eyebrow" id="record-type"></span><strong id="status"></strong><span id="location"></span>
 <div class="stats" id="stats"><div title="Maximum sustained wind in the IMD observation, in knots"><strong id="wind"></strong><small>Wind</small></div><div title="Central pressure reported by IMD, in hectopascals"><strong id="pressure"></strong><small>Pressure</small></div></div>
-<img id="frame" hidden alt="Satellite image matched to the selected observation" decoding="async"><div id="frame-hint"></div><div id="estimates"></div><canvas id="wind-series" width="224" height="54" aria-label="Recorded sustained wind history, selected time marked in cyan" title="Wind history in km/h. Range-only bulletins show their upper bound."></canvas>
+<img id="frame" hidden alt="Satellite image matched to the selected observation" decoding="async"><div id="frame-hint"></div><div id="estimates"></div><canvas id="wind-series" width="304" height="68" aria-label="Recorded sustained wind history, selected time marked in cyan" title="Wind history in km/h. Range-only bulletins show their upper bound."></canvas>
 <a id="source" target="_blank" rel="noopener" title="Open the official source for this record">Source record</a>
 </div></div></section>
 <nav class="glass" id="tools" aria-label="Map tools"><button id="plus" aria-label="Zoom in" title="Zoom in">+</button><button id="minus" aria-label="Zoom out" title="Zoom out">−</button><button id="home" aria-label="Reset view" title="Recenter on the selected storm">⌖</button><button id="full" aria-label="Toggle fullscreen" title="Present the map in fullscreen">⛶</button></nav>
@@ -176,13 +176,13 @@ function start(){
 function windSeries(){
     const canvas=$("wind-series"),g=canvas.getContext("2d");canvas.hidden=!viewRows;
     if(!viewRows)return;
-    g.clearRect(0,0,224,54);
+    const cw=canvas.width,ch=canvas.height;g.clearRect(0,0,cw,ch);
     const t0=Date.parse(viewRows[0].time),span=Math.max(1,Date.parse(viewRows.at(-1).time)-t0);
     const values=viewRows.map(r=>r.wind_max_kmh??(r.wind!=null?r.wind*1.852:null)),peak=Math.max(1,...values);
-    const x=r=>4+216*(Date.parse(r.time)-t0)/span;
+    const x=r=>4+(cw-8)*(Date.parse(r.time)-t0)/span;
     g.fillStyle="#afc6d3";g.fillText("Wind · km/h",4,10);
-    viewRows.forEach((r,i)=>{if(values[i]==null)return;g.fillStyle=i===index?"white":"#64dedd";g.beginPath();g.arc(x(r),48-values[i]/peak*30,i===index?3:1.7,0,Math.PI*2);g.fill()});
-    g.strokeStyle="#54b9c2";g.beginPath();g.moveTo(x(viewRows[index]),14);g.lineTo(x(viewRows[index]),52);g.stroke();
+    viewRows.forEach((r,i)=>{if(values[i]==null)return;g.fillStyle=i===index?"white":"#64dedd";g.beginPath();g.arc(x(r),(ch-6)-values[i]/peak*(ch-24),i===index?3.5:2,0,Math.PI*2);g.fill()});
+    g.strokeStyle="#54b9c2";g.beginPath();g.moveTo(x(viewRows[index]),14);g.lineTo(x(viewRows[index]),ch-2);g.stroke();
 }
 function show(next){
     index=viewRows?clamp(next,0,viewRows.length-1):0;

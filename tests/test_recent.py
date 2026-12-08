@@ -9,7 +9,7 @@ import model
 
 
 class RecentArchiveTests(unittest.TestCase):
-    def test_external_matches_artifact_and_api(self):
+    def test_external_matches_artifact_and_presentation(self):
         client=app.app.test_client()
         with client.get("/recent-evaluation.json") as response:
             external=response.get_json()["models"]["Image baseline"]
@@ -21,11 +21,9 @@ class RecentArchiveTests(unittest.TestCase):
             samples=app.sample_collection(storm)
             self.assertEqual(len(samples),4)
             with self.subTest(storm=storm):
-                payload=client.post("/api/analyze",json=dict(collection=storm,sample_indices=[3,2,1,0])).get_json()
-                for r,out in zip(samples,payload["results"],strict=True):
-                    self.assertEqual(labels[r["image"]],out["prediction"])
-                    self.assertEqual(out["record"]["scan_start"],r["scan_start"])
-                    self.assertEqual(out["record"]["ordinal_error"],abs(model.STAGES.index(out["prediction"])-model.STAGES.index(r["stage"])))
+                preds=model.predict_images([app.ROOT/r["image"] for r in samples])
+                for r,pred in zip(samples,preds,strict=True):
+                    self.assertEqual(labels[r["image"]],pred)
                 with client.get("/presentation/download?storm="+storm) as deck:
                     self.assertEqual(deck.status_code,200)
                     self.assertIn(("INSAT image of "+storm).encode(),deck.data)

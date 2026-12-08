@@ -29,33 +29,6 @@ if(view==="time"){
 }
 if(view==="presentation")$("deck-storm").onchange=e=>location.assign("/?view=presentation&storm="+encodeURIComponent(e.target.value));
 if(view==="presentation")$("fullscreen").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{showError("Full screen is unavailable here. Open the downloaded presentation in a desktop browser.")}};
-if(view==="analysis"){
-  let latest=null;
-  $("collection").onchange=()=>location.assign("/?view=analysis&storm="+encodeURIComponent($("collection").value));
-  const form=$("analysis"),status=$("status");
-  function clear(){latest=null;$("report").hidden=true;$("results").replaceChildren();status.textContent=""}
-  form.querySelector(".primary").disabled=false;
-  form.onchange=clear;
-  form.onsubmit=async event=>{
-    event.preventDefault();clear();
-    const files=Array.from($("files").files),selected=Array.from(document.querySelectorAll(".sample:checked"),x=>+x.value);
-    const count=files.length||selected.length;
-    if(!count||count>4){status.textContent="Choose one to four images.";return}
-    if(files.reduce((sum,f)=>sum+f.size,0)>4*1024*1024){status.textContent="For hosted inference, select a batch under 4 MB.";return}
-    const options={method:"POST"};
-    if(files.length){const data=new FormData();files.forEach(f=>data.append("images",f));options.body=data}
-    else{options.headers={"Content-Type":"application/json"};options.body=JSON.stringify({sample_indices:selected,collection:$("collection").value})}
-    const engine=$("engine").value;
-    Array.from(form.elements).forEach(el=>el.disabled=true);status.textContent="Analyzing satellite observations…";
-    try{
-      const res=await fetch("/api/analyze?engine="+engine,options),data=await res.json();if(!res.ok)throw Error(data.error||"Inference failed.");
-      latest={engine,results:data.results.map(({preview,...r})=>r),summaries:data.summaries};
-      $("results").innerHTML=data.results.map(r=>`<article class="sampleResult"><img alt="Submitted observation" src="${esc(r.preview)}"><h3>${esc(r.record?.storm||r.name)}</h3><p>${esc(r.record?.local_time||"Unmatched upload")}</p><p>Recorded · ${esc(r.record?.stage_label||"Unavailable")}<br>Model · <b>${esc(r.prediction_label||"Unavailable")}</b></p>${engine==="transition" ? "<small>"+(r.used_transition?"Previous frame used":"Image-only estimate")+"</small>" : ""}${Object.entries(r.probabilities).sort((a,b)=>b[1]-a[1]).map(([s,p])=>`<div class="bar" title="${esc(stages[s]||s)}: model probability"><span>${esc(stages[s]||s)}</span><meter min="0" max="1" value="${p}"></meter><span>${(p*100).toFixed(1)}%</span></div>`).join("")}${r.record?`<p>${r.record.correct==null?"Unscored":r.record.correct?"Correct classification":"Stage mismatch"} · ordinal error ${esc(r.record.ordinal_error)}<br>${r.record.scan_start?"Satellite scan · "+esc(ist(r.record.scan_start))+"<br>":""}<br>IMD wind ${r.record.wind!=null?esc(r.record.wind)+" kt":r.record.wind_range_kmh?.[0]?r.record.wind_range_kmh.join("–")+" km/h":"unavailable"} · ${esc(r.record.lat)}°N, ${esc(r.record.lon)}°E</p><a href="${esc(r.record.source)}" target="_blank" rel="noopener">Source record</a>`:""}</article>`).join("");
-      $("report").hidden=false;status.textContent=[...data.summaries,"Super Cyclonic Storm has no training examples. Amphan’s enhanced-colour panels differ from the infrared training imagery."].join(" ");
-    }catch(e){status.textContent=e.message+" Try again with a smaller batch."}finally{Array.from(form.elements).forEach(el=>el.disabled=false)}
-  };
-  $("report").onclick=()=>download("cyclone-analysis.json",JSON.stringify(latest,null,2),"application/json");
-}
 if(view==="broadcaster"){
  const hi={D:"अवदाब",DD:"गहरा अवदाब",CS:"चक्रवाती तूफान",SCS:"प्रबल चक्रवाती तूफान",VSCS:"अति प्रबल चक्रवाती तूफान",ESCS:"अत्यंत प्रबल चक्रवाती तूफान",SuCS:"महाचक्रवात"};
  function briefing(){window.speechSynthesis?.cancel();$("status").textContent="";const r=rows()[+$("jump").value],date=ist(r.time);

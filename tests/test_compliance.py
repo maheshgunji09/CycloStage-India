@@ -5,23 +5,22 @@ from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import app
-from stage_study import read, windows, split
+from stage_study import predict, read, windows, split
 from forecast_study import examples
 
 
 class ComplianceTests(unittest.TestCase):
-    def test_split_and_dashboard_predictions(self):
+    def test_split_and_hybrid_predictions(self):
         d=read("models/study.json")
         sets=[set(storms) for storms in d["partitions"].values()]
         self.assertEqual(sum(map(len,sets)),len(set.union(*sets)))
         sample=app.sample_collection("Akvan")
-        with app.app.test_client() as client:
-            out=client.post("/api/analyze?engine=hybrid",json=dict(collection="Akvan",sample_indices=list(range(4)))).get_json()
-            predictions={r["image"]:r for r in d["evaluation"]["external"]["rows"]}
-            for frame,result in zip(sample,out["results"],strict=True):
-                self.assertEqual(result["prediction"], predictions[frame["image"]]["predicted"])
-                self.assertAlmostEqual(sum(result["probabilities"].values()),1)
-                self.assertNotIn("SuCS",result["probabilities"])
+        probs=predict([app.ROOT/frame["image"] for frame in sample],app.records("models/hybrid.json"))
+        predictions={r["image"]:r for r in d["evaluation"]["external"]["rows"]}
+        for frame,prob in zip(sample,probs,strict=True):
+            self.assertEqual(max(prob,key=prob.get), predictions[frame["image"]]["predicted"])
+            self.assertAlmostEqual(sum(prob.values()),1)
+            self.assertNotIn("SuCS",prob)
 
     def test_forecast_issuance(self):
         rows=app.all_tracks()
